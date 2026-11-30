@@ -103,11 +103,7 @@ fn run(input : String) -> String raise {
       } : Json).stringify()
   }
   guard request is Array(commands) else { abort("commands") }
-  let maps : Array[@yrs.IdMap[String]] = [
-    @yrs.IdMap(),
-    @yrs.IdMap(),
-    @yrs.IdMap(),
-  ]
+  let maps : Array[@yrs.IdMap[String]] = Array::makei(3, fn(_) { @yrs.IdMap() })
   let rows = []
   for command in commands {
     guard command is Array(op) && op.length() >= 2 else { abort("command") }
