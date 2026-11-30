@@ -47,3 +47,41 @@ test "sparse snapshots preserve visible history across later gap filling" {
     }
   }
 }
+
+///|
+test "snapshot merges adjacent gaps and deletions within each client" {
+  let source = @yrs.Doc(client_id=7UL)
+  source.get_or_insert_text("missing").insert(0, "ab")
+  let prefix = source.encode_state_as_update_v1()
+  let cut = source.state_vector()
+  let text = source.get_or_insert_text("ready")
+  text.insert(0, "cdefgh")
+  text.remove_range(0, 1)
+  text.remove_range(1, 1)
+
+  let replica = @yrs.Doc(client_id=9UL)
+  replica.apply_update_v1(source.encode_diff_v1(cut))
+  let other = @yrs.Doc(client_id=3UL)
+  let other_text = other.get_or_insert_text("other")
+  other_text.insert(0, "abcd")
+  other_text.remove_range(3, 1)
+  other_text.remove_range(1, 1)
+  replica.apply_update_v1(other.encode_state_as_update_v1())
+
+  let snapshot = replica.snapshot()
+  assert_eq(snapshot.deletions(), [
+    (3UL, 1U, 2U),
+    (3UL, 3U, 4U),
+    (7UL, 0U, 3U),
+    (7UL, 4U, 5U),
+  ])
+  assert_eq(snapshot.state_vector().entries(), [(3UL, 4U), (7UL, 8U)])
+  assert_true(snapshot.is_visible({ client: 7UL, clock: 3U, }))
+  assert_false(snapshot.is_visible({ client: 7UL, clock: 2U, }))
+  assert_eq(@yrs.Snapshot::decode_v1(snapshot.encode_v1()), snapshot)
+  assert_eq(@yrs.Snapshot::decode_v2(snapshot.encode_v2()), snapshot)
+
+  replica.apply_update_v1(prefix)
+  assert_true(replica.snapshot().is_visible({ client: 7UL, clock: 0U, }))
+  assert_false(snapshot.is_visible({ client: 7UL, clock: 0U, }))
+}
