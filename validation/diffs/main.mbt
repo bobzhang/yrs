@@ -1,12 +1,11 @@
 ///|
-fn wire_byte(value : Json) -> Byte {
-  guard value is Number(n, ..) else { abort("number") }
-  n.to_int().to_byte()
-}
-
-///|
 fn bytes_of(values : ArrayView[Json]) -> Bytes {
-  Bytes::from_array(values.map(wire_byte))
+  Bytes::from_array(
+    values.map(fn(value) {
+      guard value is Number(n, ..) else { abort("number") }
+      n.to_int().to_byte()
+    }),
+  )
 }
 
 ///|
