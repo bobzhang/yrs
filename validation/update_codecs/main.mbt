@@ -98,47 +98,47 @@ fn encode(ops : Array[Json], encoder : &@yrs.Encoder) -> Unit raise {
 
 ///|
 fn decode(ops : Array[Json], decoder : &@yrs.Decoder) -> Json raise {
-  let values = []
-  for op in ops {
-    guard op is Array([String(kind), expected]) else { abort("operation") }
-    let value : Json = match kind {
-      "reset" => {
-        decoder.reset_ds_cur_val()
-        Json::null()
-      }
-      "left" | "right" => {
-        let id = if kind == "left" {
-          decoder.read_left_id()
-        } else {
-          decoder.read_right_id()
+  let values : Array[Json] = [
+    for op in ops => {
+      guard op is Array([String(kind), expected]) else { abort("operation") }
+      match kind {
+        "reset" => {
+          decoder.reset_ds_cur_val()
+          Json::null()
         }
-        [Json(id.client.to_string()), Json(id.clock)]
-      }
-      "client" => Json(decoder.read_client().to_string())
-      "typevalue" => {
-        let actual = @yrs.TypeRef::decode(decoder)
-        {
-          "kind": Json(actual.kind().to_int()),
-          "equal": Json(actual == type_ref(expected)),
+        "left" | "right" => {
+          let id = if kind == "left" {
+            decoder.read_left_id()
+          } else {
+            decoder.read_right_id()
+          }
+          [Json(id.client.to_string()), Json(id.clock)]
         }
+        "client" => Json(decoder.read_client().to_string())
+        "typevalue" => {
+          let actual = @yrs.TypeRef::decode(decoder)
+          {
+            "kind": Json(actual.kind().to_int()),
+            "equal": Json(actual == type_ref(expected)),
+          }
+        }
+        "string" => Json(@yrs.Read::read_string(decoder))
+        "key" => Json(decoder.read_key())
+        "parent" => Json(decoder.read_parent_info())
+        "any" => decoder.read_any().to_json()
+        "json" => decoder.read_json().to_json()
+        "dsclock" => Json(decoder.read_ds_clock())
+        "dslen" => Json(decoder.read_ds_len())
+        "info" => Json(decoder.read_info().to_int())
+        "type" => Json(decoder.read_type_ref().to_int())
+        "len" => Json(decoder.read_len())
+        "u8" => Json(@yrs.Read::read_u8(decoder).to_int())
+        "u32" => Json(@yrs.Read::read_u32(decoder))
+        "var" => Json(@yrs.Read::read_var_uint(decoder).to_uint())
+        _ => abort("raw-only operation")
       }
-      "string" => Json(@yrs.Read::read_string(decoder))
-      "key" => Json(decoder.read_key())
-      "parent" => Json(decoder.read_parent_info())
-      "any" => decoder.read_any().to_json()
-      "json" => decoder.read_json().to_json()
-      "dsclock" => Json(decoder.read_ds_clock())
-      "dslen" => Json(decoder.read_ds_len())
-      "info" => Json(decoder.read_info().to_int())
-      "type" => Json(decoder.read_type_ref().to_int())
-      "len" => Json(decoder.read_len())
-      "u8" => Json(@yrs.Read::read_u8(decoder).to_int())
-      "u32" => Json(@yrs.Read::read_u32(decoder))
-      "var" => Json(@yrs.Read::read_var_uint(decoder).to_uint())
-      _ => abort("raw-only operation")
     }
-    values.push(value)
-  }
+  ]
   { "values": Json(values), "tail": int_array(decoder.read_to_end()) }
 }
 
