@@ -28,7 +28,7 @@ fn ranges(set : @yrs.IdSet) -> Json {
 ///|
 fn set_metadata(set : @yrs.IdSet) -> Json {
   {
-    "clients": Json(set.client_ids().map(fn(c) { Json(c.to_int()) })),
+    "clients": Json([ for c in set.client_ids() => c.to_int() ]),
     "length": Json(set.length()),
     "empty": Json(set.is_empty()),
     "get": Json(
@@ -61,7 +61,7 @@ fn parse_set(value : Json) -> @yrs.IdSet {
 
 ///|
 fn bytes(value : Bytes) -> Json {
-  Json(value.iter().map(fn(b) { Json(b.to_int()) }).to_array())
+  Json([ for b in value => b.to_int() ])
 }
 
 ///|
@@ -144,7 +144,7 @@ fn run(input : String) -> String raise {
     "sets" => {
       let a = parse_set(request[1])
       let b = parse_set(request[2])
-      let wire = Bytes::from_array([b'\x00'] + a.encode_v1().to_array())
+      let wire = b"\x00" + a.encode_v1()
       let update = @yrs.Update::decode_v1(wire)
       let snap = @yrs.Snapshot(delete_set=a)
       let removed = a.merge(@yrs.IdSet())
