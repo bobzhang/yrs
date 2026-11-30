@@ -86,18 +86,31 @@ fn Doc::integrated_delete_set(self : Doc) -> IdSet {
 /// delete set. Use Doc::state_vector (not this snapshot's vector) for replication.
 pub fn Doc::snapshot(self : Doc) -> Snapshot {
   let state = StateVector(entries=self.state.entries())
-  let deleted = self.integrated_delete_set()
+  let deletes : Map[UInt64, Array[(UInt32, UInt32)]] = Map([])
   for client, items in self.clients {
+    // Items are ordered by clock within a client, so both missing and
+    // deleted ranges can be appended or merged with the last range.
     let mut end = 0U
     for item in items {
-      if end < item.id.clock {
-        deleted.insert({ client, clock: end, }, item.id.clock - end)
+      let start = item.id.clock
+      let next = start + item.content.length().reinterpret_as_uint()
+      if item.deleted || end < start {
+        let ranges = deletes.get_or_init(client, fn() { [] })
+        insert_clock_range(
+          ranges,
+          end.min(start),
+          if item.deleted {
+            next
+          } else {
+            start
+          },
+        )
       }
-      end = item.id.clock + item.content.length().reinterpret_as_uint()
+      end = next
     }
     state.set_max(client, end)
   }
-  Snapshot(state~, delete_set=deleted)
+  { state, deletes, }
 }
 
 ///|
