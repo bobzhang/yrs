@@ -124,7 +124,7 @@ fn run(input : String, v2 : Bool) -> String raise {
               let a = m.insert_array("list")
               a.insert_map(0).insert("done", Bool(false))
             }
-            "remove" => roots[x].remove(key) |> ignore
+            "remove" => roots[x].remove(key)
             "edit" | "shift" =>
               if roots[x].get(key) is Some(Map(m)) {
                 if m.get("title") is Some(Text(t)) {
