@@ -18,7 +18,9 @@ impl @yrs.ToAny for Record with fn to_any(self) {
 
 ///|
 fn to_ints(bytes : Bytes) -> Array[Int32] {
-  bytes.to_array().map(fn(b) { b.to_int() })
+  [
+    for b in bytes => b.to_int()
+  ]
 }
 
 ///|
