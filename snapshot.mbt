@@ -94,9 +94,7 @@ pub fn Doc::snapshot(self : Doc) -> Snapshot {
     for item in items {
       let start = item.id.clock
       let next = start + item.content.length().reinterpret_as_uint()
-      // One exclusion interval per block: from the previous end (the gap before
-      // it) through the block's own end when deleted, or through its start when
-      // live. Ranges arrive in clock order, so each one extends the last range.
+      // Exclude the gap before this block and, if deleted, the block itself.
       let from = end.min(start)
       let until = if item.deleted { next } else { start }
       if from < until {
