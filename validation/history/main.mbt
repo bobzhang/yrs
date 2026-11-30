@@ -13,10 +13,8 @@ fn string(value : Json) -> String {
 ///|
 fn hex(bytes : Bytes) -> String {
   let out = StringBuilder()
-  let digits = "0123456789abcdef"
   for b in bytes {
-    out.write_char(digits[b.to_int() / 16].to_int().unsafe_to_char())
-    out.write_char(digits[b.to_int() % 16].to_int().unsafe_to_char())
+    out.write_string(b.to_hex())
   }
   out.to_string()
 }
