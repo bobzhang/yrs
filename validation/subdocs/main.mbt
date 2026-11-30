@@ -3,8 +3,8 @@ fn hex(bytes : Bytes) -> String {
   let out = StringBuilder()
   let digits = "0123456789abcdef"
   for b in bytes {
-    out.write_char(digits[b.to_int() / 16].to_int().unsafe_to_char())
-    out.write_char(digits[b.to_int() % 16].to_int().unsafe_to_char())
+    out.write_char(digits[b.to_int() / 16].unsafe_to_char())
+    out.write_char(digits[b.to_int() % 16].unsafe_to_char())
   }
   out.to_string()
 }
@@ -55,7 +55,7 @@ fn description(doc : @yrs.Doc) -> Json {
 
 ///|
 fn guids(docs : ArrayView[@yrs.Doc]) -> Json {
-  let result = docs.iter().map(@yrs.Doc::guid).to_array()
+  let result = docs.map(@yrs.Doc::guid)
   result.sort()
   Json(result)
 }
