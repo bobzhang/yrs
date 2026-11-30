@@ -49,7 +49,7 @@ fn unhex(s : String) -> Bytes {
   for i = 0; i < s.length(); i = i + 2 {
     bytes.push((digit(s[i]) * 16 + digit(s[i + 1])).to_byte())
   }
-  Bytes::from_array(bytes[:])
+  Bytes::from_array(bytes)
 }
 
 ///|
@@ -268,7 +268,7 @@ fn run(
                   let a = m.insert_array("list")
                   a.insert_map(0).insert("done", Bool(false))
                 }
-                "remove" => roots[x].remove(key) |> ignore
+                "remove" => roots[x].remove(key)
                 "edit" | "shift" =>
                   if roots[x].get(key) is Some(Map(m)) {
                     if m.get("title") is Some(Text(t)) {
