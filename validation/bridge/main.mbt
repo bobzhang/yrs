@@ -26,7 +26,7 @@ fn unhex(s : String) -> Bytes {
   for i = 0; i < s.length(); i = i + 2 {
     bytes.push((digit(s[i]) * 16 + digit(s[i + 1])).to_byte())
   }
-  Bytes::from_array(bytes[:])
+  Bytes::from_array(bytes)
 }
 
 ///|
@@ -222,7 +222,7 @@ fn evaluate_mode(input : String, v2 : Bool, gc~ : Bool = false) -> String raise 
             text.insert(integer(args[3]) % (text.length() + 1), "!")
           }
           if inner.get("list") is Some(Array(list)) {
-            if list.to_array().get(0) is Some(Map(row)) {
+            if list.get(0) is Some(Map(row)) {
               row.insert("done", Bool(true))
             }
             list.insert_range(list.length(), [
