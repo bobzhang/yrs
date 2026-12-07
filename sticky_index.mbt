@@ -127,6 +127,33 @@ fn Doc::sticky_index(
   index : Int32,
   assoc : Assoc,
 ) -> StickyIndex? {
+  if self.roots.get(name).bind(Branch::read_text_index) is Some(positions) {
+    let length = positions.length(positions.root)
+    if index >= 0 && index <= length {
+      if assoc == Before && index == 0 {
+        return Some({ scope: name.index_scope(), assoc, })
+      }
+      let before = if assoc == Before { 1 } else { 0 }
+      let at = index - before
+      guard at < length else { return None }
+      let (item, offset) = positions.seek(at, Map([]))
+      let clock = if self.wire_encoding == 1 && item.content is Characters(text) {
+        guard cursor_boundary(text.text(), offset + before, true) is Some(clock) else {
+          return None
+        }
+        clock - before
+      } else {
+        offset
+      }
+      return Some({
+        scope: Relative({
+          client: item.id.client,
+          clock: item.id.clock + clock.reinterpret_as_uint(),
+        }),
+        assoc,
+      })
+    }
+  }
   if self.wire_encoding != 1 {
     return self.sticky_index_utf16(name, index, assoc)
   }
@@ -197,13 +224,18 @@ pub fn StickyIndex::get_offset(self : StickyIndex, doc : Doc) -> Offset? {
             clock
           }
         }
-        let mut left = item.left
-        while left is Some(id) {
-          let previous = doc.items[id]
-          if !previous.deleted {
-            index += previous.content.offset_length(doc)
+        if doc.branch(parent).read_text_index() is Some(positions) &&
+          positions.nodes.contains(item.id) {
+          index += positions.preceding(item.id).1
+        } else {
+          let mut left = item.left
+          while left is Some(id) {
+            let previous = doc.items[id]
+            if !previous.deleted {
+              index += previous.content.offset_length(doc)
+            }
+            left = previous.left
           }
-          left = previous.left
         }
       }
       (parent, index)

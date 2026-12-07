@@ -18,6 +18,7 @@ pub struct Transaction {
   priv capture_update : Bool
   priv merge_ranges : Array[(UInt64, UInt32, UInt32)]
   priv sequences : Set[Parent]
+  priv dirty_text_indexes : Set[Parent]
   priv map_changes : Map[Parent, Map[String, (Id?, Out?)]]
   priv removed : Array[(UInt64, UInt32, UInt32)]
   priv mut frozen_items : Array[RawItem]?
@@ -176,6 +177,7 @@ fn Doc::begin_transaction(
     capture_update,
     merge_ranges: [],
     sequences: Set([]),
+    dirty_text_indexes: Set([]),
     map_changes: {},
     removed: [],
     frozen_items: None,
@@ -210,6 +212,10 @@ fn Doc::commit_transaction(self : Doc, transaction : Transaction) -> Unit {
   // Rust's after-transaction callback receives a mutable transaction. Its
   // additional edits belong to this commit but do not repeat type observers.
   self.after_observers.trigger(fn(callback) { callback(transaction) })
+  for parent in transaction.dirty_text_indexes {
+    self.branch(parent).read_text_index() |> ignore
+  }
+  transaction.dirty_text_indexes.clear()
   if self.wire_gc {
     self.collect_garbage(transaction.removed)
   }

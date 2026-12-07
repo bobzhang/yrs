@@ -87,6 +87,7 @@ priv struct Item {
 priv struct Branch {
   mut content_length : Int32
   mut position_hint : (Item, Int32)?
+  mut text_index : TextIndex?
   weak_quotes : Set[Id]
   mut kind : SharedKind?
   mut head : Id?
@@ -268,6 +269,7 @@ fn Doc::branch(self : Doc, name : Parent) -> Branch {
       let b : Branch = {
         content_length: 0,
         position_hint: None,
+        text_index: None,
         weak_quotes: Set([]),
         kind: None,
         head: None,
@@ -386,6 +388,12 @@ fn Doc::split(self : Doc, item : Item, at : Int32) -> Item {
   }
   entries.insert(index + 1, tail)
   self.items[id] = tail
+  if item.parent_sub is None &&
+    item.parent is Some(parent) &&
+    self.branch(parent).text_index is Some(index) {
+    index.update(item)
+    self.branch(parent).index_insert(tail)
+  }
   tail
 }
 
@@ -589,6 +597,9 @@ fn Doc::integrate_missing(self : Doc, raw : RawItem) -> Bool {
     }
   }
   self.items[item.id] = item
+  if parent_sub is None && parent is Some(parent) {
+    self.branch(parent).index_insert(item)
+  }
   // GC/deleted blocks may arrive without an explicit deletion-set entry, or
   // be synthesized when their parent has already been collected. Remember
   // their deletion so peers that already know the clock receive it as well.
@@ -955,6 +966,17 @@ fn Doc::mark_deleted(self : Doc, item : Item) -> Unit {
       self.branch(parent).content_length -= item.content.offset_length(self)
     }
     item.deleted = true
+    if item.parent_sub is None &&
+      item.parent is Some(parent) &&
+      self.branch(parent).text_index is Some(index) {
+      if self.active_transaction is Some(transaction) {
+        if index.invalidate_deleted(item) {
+          transaction.dirty_text_indexes.insert(parent)
+        }
+      } else {
+        index.update(item)
+      }
+    }
     if self.active_transaction is Some(transaction) {
       transaction.removed.push(
         (

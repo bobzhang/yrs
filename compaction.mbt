@@ -80,6 +80,12 @@ fn Doc::compact_ranges(
             branch.heads[key] = a.id
           }
         }
+        if a.parent_sub is None &&
+          a.parent is Some(parent) &&
+          self.branch(parent).text_index is Some(index) {
+          index.remove(b.id)
+          index.update(a)
+        }
         self.items.remove(b.id)
         blocks.remove(index) |> ignore
       }

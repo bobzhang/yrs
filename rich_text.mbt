@@ -24,6 +24,23 @@ fn update_attribute(
 fn Text::rich_position(self : Text, index : Int32) -> RichPosition {
   guard index >= 0 else { abort("negative text index") }
   let attrs : Map[String, Any] = Map([])
+  if index > 0 &&
+    self.doc.branch(self.name).read_text_index() is Some(positions) {
+    let (item, offset) = positions.seek(index - 1, attrs)
+    let next = offset + 1
+    let right = if next < item.content.offset_length(self.doc) {
+      Some(self.doc.split(item, item.content.block_offset(next, self.doc)).id)
+    } else {
+      item.right
+    }
+    return {
+      doc: self.doc,
+      parent: self.name,
+      left: Some(item.id),
+      right,
+      attrs,
+    }
+  }
   let (start, previous, next) = self.position_start(index)
   let mut left = previous
   let mut right = next
@@ -80,14 +97,38 @@ fn RichPosition::insert(self : RichPosition, content : Content) -> Unit {
 }
 
 ///|
+fn RichPosition::skip_deleted(self : RichPosition, item : Item) -> Unit {
+  let mut current = item
+  // A rich-text history can alternate isolated tombstones with live format
+  // markers. Walking short runs is cheaper than seeking separately for each.
+  for _ in 0..<8 {
+    self.forward(current)
+    guard self.right is Some(id) && self.doc.items[id].deleted else { return }
+    current = self.doc.items[id]
+  }
+  if self.doc.branch(self.parent).read_text_index() is Some(index) {
+    let (rank, _) = index.preceding(current.id)
+    if index.first_live(index.root, rank) is Some(next) {
+      self.right = Some(next.id)
+      self.left = next.left
+    } else {
+      self.right = None
+      self.left = index.last_item()
+    }
+  }
+}
+
+///|
 fn RichPosition::minimize(
   self : RichPosition,
   attrs : Map[String, Any],
 ) -> Unit {
   while self.right is Some(id) {
     let item = self.doc.items[id]
-    if item.deleted ||
-      (item.content is Format(key, value) && attrs.get(key) == Some(value)) {
+    if item.deleted {
+      self.skip_deleted(item)
+    } else if item.content is Format(key, value) &&
+      attrs.get(key) == Some(value) {
       self.forward(item)
     } else {
       break
@@ -123,7 +164,7 @@ fn RichPosition::restore(self : RichPosition, attrs : Map[String, Any]) -> Unit 
   while self.right is Some(id) {
     let item = self.doc.items[id]
     if item.deleted {
-      self.forward(item)
+      self.skip_deleted(item)
     } else if item.content is Format(key, value) &&
       attrs.get(key) == Some(value) {
       attrs.remove(key)
@@ -365,45 +406,7 @@ pub fn TextChunk::to_json(self : TextChunk) -> Json {
 
 ///|
 pub fn Text::to_delta(self : Text) -> Array[TextChunk] {
-  let result : Array[TextChunk] = []
-  let attrs : Map[String, Any] = Map([])
-  let mut merge_text = false
-  let mut cursor = self.doc.branch(self.name).head
-  while cursor is Some(id) {
-    let item = self.doc.items[id]
-    if !item.deleted {
-      if item.content is Format(key, value) {
-        merge_text = false
-        update_attribute(attrs, key, value)
-      } else {
-        let attributes = ReadOnlyArray::from_array(sorted_attributes(attrs)[:])
-        let output : Out? = match item.content {
-          Characters(s) => Some(Value(String(s.text())))
-          Embed(value) => Some(Value(value))
-          Shared(kind) => Some(self.doc.shared_output(item.id, kind))
-          _ => None
-        }
-        if output is Some(insert) {
-          if merge_text &&
-            item.content is Characters(_) &&
-            insert is Value(String(s)) &&
-            result.last() is Some(previous) &&
-            previous.insert is Value(String(prefix)) &&
-            previous.attributes == attributes {
-            result[result.length() - 1] = {
-              insert: Value(String(prefix + s)),
-              attributes,
-            }
-          } else {
-            result.push({ insert, attributes, })
-          }
-          merge_text = item.content is Characters(_)
-        }
-      }
-    }
-    cursor = item.right
-  }
-  result
+  self.to_delta_range(0, self.length())
 }
 
 ///|
