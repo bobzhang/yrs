@@ -54,6 +54,7 @@ pub struct StackItem[M] {
   priv document : Doc
   priv mut inserted : Array[(UInt64, UInt32, UInt32)]
   priv mut deleted : Array[(UInt64, UInt32, UInt32)]
+  priv mut retention : UndoRetention?
   mut meta : M
 }
 
@@ -173,11 +174,20 @@ pub fn[M] UndoManager::expand_scope(
   if self.scopes.get(doc.identity) is Some((_, scope)) {
     scope.insert(parent) |> ignore
   } else {
-    self.scopes[doc.identity] = (doc, Set::from_array([parent]))
+    let scope = Set::from_array([parent])
+    self.scopes[doc.identity] = (doc, scope)
+    let retention : UndoRetention = { scope, clients: {}, }
+    doc.undo_retention[self.key] = retention
+    for stack in [self.undo_items, self.redo_items] {
+      for entry in stack {
+        if entry.document.identity == doc.identity {
+          entry.retain(retention)
+        }
+      }
+    }
     doc.observe_destroy(self.key, fn(document) {
       self.remove_document(document)
     })
-    doc.undo_retention[self.key] = fn() { self.retained_ranges(doc) }
     doc.observe_after_transaction(self.key, fn(transaction) {
       self.capture(transaction)
     })
@@ -257,7 +267,7 @@ fn[M] UndoManager::in_scope(
   parent : Parent,
 ) -> Bool {
   guard self.scopes.get(doc.identity) is Some((_, scope)) else { return false }
-  scope.iter().any(fn(ancestor) { doc.event_path(ancestor, parent) is Some(_) })
+  doc.in_undo_scope(scope, parent)
 }
 
 ///|
@@ -294,13 +304,7 @@ fn[M] UndoManager::capture(
   if self.mode == 1 {
     self.last_change = 0UL
   } else if self.mode == 0 {
-    let retained = self.redo_items.filter(fn(item) {
-      item.document.identity != doc.identity
-    })
-    self.redo_items.clear()
-    for item in retained {
-      self.redo_items.push(item)
-    }
+    release_document_history(self.redo_items, doc)
   }
   let stack = if self.mode == 1 { self.redo_items } else { self.undo_items }
   let now = (self.clock)()
@@ -314,17 +318,21 @@ fn[M] UndoManager::capture(
     .unwrap_or(false)
   let entry = if extending {
     let entry = stack.last().unwrap()
-    entry.inserted = Snapshot(
-      deletions=entry.inserted + transaction.insertions(),
-    ).deletions()
-    entry.deleted = Snapshot(deletions=entry.deleted + transaction.deletions()).deletions()
+    entry.replace_ranges(
+      Snapshot(deletions=entry.inserted + transaction.insertions()).deletions(),
+      Snapshot(deletions=entry.deleted + transaction.deletions()).deletions(),
+    )
     entry
   } else {
     let entry : StackItem[M] = {
       document: doc,
       inserted: transaction.insertions(),
       deleted: transaction.deletions(),
+      retention: None,
       meta: (self.make_meta)(),
+    }
+    if doc.undo_retention.get(self.key) is Some(retention) {
+      entry.retain(retention)
     }
     stack.push(entry)
     entry
@@ -472,6 +480,7 @@ fn[M] UndoManager::pop(self : UndoManager[M], undoing : Bool) -> Bool {
   let stack = if undoing { self.undo_items } else { self.redo_items }
   let mut changed = false
   while stack.pop() is Some(entry) {
+    entry.release()
     let doc = entry.document
     let mut committed : Transaction? = None
     try! doc.transact(
@@ -552,9 +561,15 @@ fn[M] UndoManager::clear(
   let u = undo && !self.undo_items.is_empty()
   let r = redo && !self.redo_items.is_empty()
   if undo {
+    for entry in self.undo_items {
+      entry.release()
+    }
     self.undo_items.clear()
   }
   if redo {
+    for entry in self.redo_items {
+      entry.release()
+    }
     self.redo_items.clear()
   }
   if u || r {
@@ -648,39 +663,4 @@ pub fn[M] UndoManager::unobserve_stack_cleared(
 ///|
 pub fn[M] UndoEvent::set_meta(self : UndoEvent[M], meta : M) -> Unit {
   self.meta = meta
-}
-
-///|
-fn[M] UndoManager::retained_ranges(
-  self : UndoManager[M],
-  doc : Doc,
-) -> Array[(UInt64, UInt32, UInt32)] {
-  let ranges = []
-  for entry in self.undo_items + self.redo_items {
-    if entry.document.identity == doc.identity {
-      for range in entry.inserted + entry.deleted {
-        ranges.push(range)
-      }
-    }
-  }
-  let scoped = []
-  for (client, start, end) in Snapshot(deletions=ranges).deletions() {
-    for item in doc.clients.get(client).unwrap_or([]) {
-      if item.id.clock >= end {
-        break
-      }
-      if item.id.clock + item.content.length().reinterpret_as_uint() > start &&
-        item.parent is Some(parent) &&
-        self.in_scope(doc, parent) {
-        scoped.push(
-          (
-            client,
-            item.id.clock,
-            item.id.clock + item.content.length().reinterpret_as_uint(),
-          ),
-        )
-      }
-    }
-  }
-  scoped
 }

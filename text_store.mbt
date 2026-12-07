@@ -78,7 +78,6 @@ priv struct Item {
   mut right : Id?
   mut redone : Id?
   mut deleted : Bool
-  mut keep : Bool
   mut linked : Bool
   links : Set[Id]
 }
@@ -148,8 +147,7 @@ pub struct Doc {
   priv wire_encoding : Int32
   priv mut owner : (Doc, Id)?
   priv children_docs : Map[UInt64, Doc]
-  priv mut has_keep_marks : Bool
-  priv undo_retention : Map[String, () -> Array[(UInt64, UInt32, UInt32)]]
+  priv undo_retention : Map[String, UndoRetention]
   priv subdoc_observers : Observer[String, (SubdocsEvent, Transaction) -> Unit]
   priv destroy_observers : Observer[String, (Doc) -> Unit]
   priv state : StateVector
@@ -229,7 +227,6 @@ fn make_doc(
     cleanup_enabled,
     owner: None,
     children_docs: {},
-    has_keep_marks: false,
     undo_retention: {},
     subdoc_observers: Observer(),
     destroy_observers: Observer(),
@@ -360,7 +357,6 @@ fn Doc::split(self : Doc, item : Item, at : Int32) -> Item {
       ({ client: id.client, clock: id.clock + at.reinterpret_as_uint(), } : Id)
     }),
     deleted: item.deleted,
-    keep: item.keep,
     linked: item.linked,
     links: Set::from_array(item.links.to_array()),
   }
@@ -516,7 +512,6 @@ fn Doc::integrate_missing(self : Doc, raw : RawItem) -> Bool {
     left,
     right,
     redone: None,
-    keep: false,
     linked: false,
     links: Set([]),
     deleted: content is (Deleted(_) | Garbage(_)),

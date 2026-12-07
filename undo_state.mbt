@@ -11,6 +11,7 @@ pub fn[M] StackItem::StackItem(
     document: doc,
     inserted: insertions.ranges(),
     deleted: deletions.ranges(),
+    retention: None,
     meta,
   }
 }
@@ -21,6 +22,7 @@ fn[M] StackItem::copy(self : StackItem[M]) -> StackItem[M] {
     document: self.document,
     inserted: self.inserted.copy(),
     deleted: self.deleted.copy(),
+    retention: None,
     meta: self.meta,
   }
 }
@@ -34,8 +36,10 @@ pub fn[M] StackItem::merge(
   guard self.document.identity == other.document.identity else {
     abort("cannot merge undo items from different documents")
   }
-  self.inserted = IdSet(ranges=self.inserted + other.inserted).ranges()
-  self.deleted = IdSet(ranges=self.deleted + other.deleted).ranges()
+  self.replace_ranges(
+    IdSet(ranges=self.inserted + other.inserted).ranges(),
+    IdSet(ranges=self.deleted + other.deleted).ranges(),
+  )
   self.meta = merge_meta(self.meta, other.meta)
 }
 
@@ -105,13 +109,7 @@ pub fn[M] UndoEvent::has_changed(self : UndoEvent[M], target : Out) -> Bool {
 fn[M] UndoManager::remove_document(self : UndoManager[M], doc : Doc) -> Unit {
   self.scopes.remove(doc.identity)
   for stack in [self.undo_items, self.redo_items] {
-    let keep = stack.filter(fn(entry) {
-      entry.document.identity != doc.identity
-    })
-    stack.clear()
-    for entry in keep {
-      stack.push(entry)
-    }
+    release_document_history(stack, doc)
   }
 }
 

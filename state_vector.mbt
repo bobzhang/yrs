@@ -9,6 +9,8 @@ pub(all) struct Id {
 pub extend Id with Eq::{equal, not_equal}
 
 ///|
+// RC1 and older compilers still use these operator names.
+#warnings("-deprecated")
 pub extend Id with Compare::{compare, op_lt, op_le, op_ge, op_gt}
 
 ///|

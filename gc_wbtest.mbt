@@ -56,6 +56,51 @@ test "clearing one undo manager preserves another manager's history" {
 }
 
 ///|
+test "a scoped descendant retains its deleted owners until history is cleared" {
+  let doc = Doc(client_id=1UL, skip_gc=false)
+  let root = doc.get_or_insert_map("root")
+  let branch = root.insert_map("branch")
+  let text = branch.insert_text("text")
+  guard branch.name is Nested(branch_id) && text.name is Nested(text_id) else {
+    fail("expected attached nested collections")
+  }
+  text.insert(0, "keep my owners")
+  let undo : UndoManager[Unit] = UndoManager(clock=() => 100UL, tracked_origins=[
+    b"editor",
+  ])
+  undo.expand_scope(Text(text))
+  doc.transact(_ => text.remove_range(0, text.length()), origin=b"editor")
+  root.remove("branch")
+  assert_true(doc.find(branch_id).unwrap().content is Shared(_))
+  assert_true(doc.find(text_id).unwrap().content is Shared(_))
+  undo.clear_all()
+  doc.gc()
+  assert_true(doc.find(branch_id).unwrap().content is Deleted(_))
+  assert_true(doc.find(text_id).unwrap().content is (Deleted(_) | Garbage(_)))
+}
+
+///|
+test "merging a restored stack entry retains new ranges when its scope expands" {
+  let doc = Doc(client_id=1UL, skip_gc=true)
+  let left = doc.get_or_insert_text("left")
+  let right = doc.get_or_insert_text("right")
+  left.insert(0, "left")
+  right.insert(0, "right")
+  left.remove_range(0, 4)
+  right.remove_range(0, 5)
+  let first = StackItem(doc, deletions=IdSet(ranges=[(1UL, 0U, 4U)]), meta=())
+  let next = StackItem(doc, deletions=IdSet(ranges=[(1UL, 4U, 9U)]), meta=())
+  let undo = UndoManager(clock=() => 100UL, init_undo_stack=[first])
+  undo.expand_scope(Text(left))
+  undo.undo_stack()[0].merge(next, (_, _) => ())
+  undo.expand_scope(Text(right))
+  doc.gc()
+  assert_true(undo.undo())
+  assert_eq(left.get_string(), "left")
+  assert_eq(right.get_string(), "right")
+}
+
+///|
 test "snapshot encoder rejects automatic GC documents" {
   let doc = Doc(client_id=1UL, skip_gc=false)
   try doc.encode_state_from_snapshot_v1(doc.snapshot()) catch {
