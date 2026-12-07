@@ -1079,6 +1079,7 @@ pub fn Text::from_out(Out) -> Self?
 pub fn Text::get_or_insert_root(Doc, String) -> Self
 pub fn Text::get_string(Self) -> String
 pub fn Text::hook(Self) -> Hook[Self]
+pub fn Text::index_positions(Self) -> Unit
 pub fn Text::insert(Self, Int32, String) -> Unit
 pub fn Text::insert_embed(Self, Int32, Any, attributes? : Array[(String, Any)]) -> Unit
 pub fn Text::insert_embed_input(Self, Int32, In, attributes? : Array[(String, Any)]) -> Out
@@ -1094,6 +1095,7 @@ pub fn Text::root(String) -> Root[Self]
 pub fn Text::sticky_boundary(Self, assoc? : Assoc) -> StickyIndex
 pub fn Text::sticky_index(Self, Int32, assoc? : Assoc) -> StickyIndex?
 pub fn Text::to_delta(Self) -> Array[TextChunk]
+pub fn Text::to_delta_range(Self, Int32, Int32) -> Array[TextChunk]
 pub fn Text::to_input(Self) -> In
 pub fn Text::try_from_out(Out) -> Result[Self, Out]
 pub fn Text::type_ref() -> TypeRef
@@ -1105,6 +1107,12 @@ pub impl FromOut for Text
 pub impl RootRef for Text
 pub impl SharedRef for Text
 pub impl Eq for Text
+
+pub(all) struct TextChangeBounds {
+  start : Int32
+  before_end : Int32
+  after_end : Int32
+}
 
 pub(all) struct TextChunk {
   insert : Out
@@ -1138,6 +1146,7 @@ pub fn Transaction::insert_set(Self) -> IdSet
 pub fn Transaction::insertions(Self) -> Array[(UInt64, UInt32, UInt32)]
 pub fn Transaction::is_local(Self) -> Bool
 pub fn Transaction::origin(Self) -> Bytes?
+pub fn Transaction::text_change_bounds(Self, Text) -> TextChangeBounds?
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TypeRef {
