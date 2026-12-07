@@ -154,3 +154,60 @@ test "short and long runs of tombstones preserve formatted insertion origins" {
     plain.to_delta().map(TextChunk::to_json),
   )
 }
+
+///|
+test "indexed deletions batch until positional reads and transaction commit" {
+  let indexed_doc = Doc(client_id=1UL, skip_gc=false)
+  let plain_doc = Doc(client_id=1UL, skip_gc=false)
+  let indexed = indexed_doc.get_or_insert_text("text")
+  let plain = plain_doc.get_or_insert_text("text")
+  let bold = [("bold", Bool(true))]
+  for text in [indexed, plain] {
+    for _ in 0..<64 {
+      text.insert_with_attributes(text.length(), "abcd", bold)
+      text.insert_with_attributes(text.length(), "efgh", [])
+    }
+  }
+  indexed.index_positions()
+  let index = indexed_doc.branch(indexed.name).text_index.unwrap()
+  let anchor = indexed.sticky_index(479, assoc=Before).unwrap()
+  indexed_doc.transact(_ => {
+    // End inside a formatted run to exercise a split after pending deletions.
+    indexed.remove_range(0, 449)
+    assert_true(index.pending_deletions)
+    assert_eq(anchor.get_offset(indexed_doc).unwrap().index, 30)
+    assert_false(index.pending_deletions)
+    indexed.remove_range(0, 4)
+    assert_true(index.pending_deletions)
+    indexed.insert_with_attributes(2, "🌙", bold)
+    assert_false(index.pending_deletions)
+    indexed.remove_range(11, 24)
+    assert_true(index.pending_deletions)
+  })
+  plain_doc.transact(_ => {
+    plain.remove_range(0, 449)
+    plain.remove_range(0, 4)
+    plain.insert_with_attributes(2, "🌙", bold)
+    plain.remove_range(11, 24)
+  })
+  assert_false(index.pending_deletions)
+  let peer = Doc(client_id=2UL)
+  peer.apply_update_v1(plain_doc.encode_state_as_update_v1())
+  peer.get_or_insert_text("text").remove_range(6, 20)
+  let remote = peer.encode_state_as_update_v2(remote=plain_doc.state_vector())
+  indexed_doc.apply_update_v2(remote)
+  plain_doc.apply_update_v2(remote)
+  assert_false(index.pending_deletions)
+  assert_eq(
+    indexed_doc.encode_state_as_update_v1(),
+    plain_doc.encode_state_as_update_v1(),
+  )
+  assert_eq(
+    indexed_doc.encode_state_as_update_v2(),
+    plain_doc.encode_state_as_update_v2(),
+  )
+  assert_eq(
+    indexed.to_delta().map(TextChunk::to_json),
+    plain.to_delta().map(TextChunk::to_json),
+  )
+}

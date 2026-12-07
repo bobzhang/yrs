@@ -127,7 +127,7 @@ fn Doc::sticky_index(
   index : Int32,
   assoc : Assoc,
 ) -> StickyIndex? {
-  if self.roots.get(name).bind(branch => branch.text_index) is Some(positions) {
+  if self.roots.get(name).bind(Branch::read_text_index) is Some(positions) {
     let length = positions.length(positions.root)
     if index >= 0 && index <= length {
       if assoc == Before && index == 0 {
@@ -224,7 +224,7 @@ pub fn StickyIndex::get_offset(self : StickyIndex, doc : Doc) -> Offset? {
             clock
           }
         }
-        if doc.branch(parent).text_index is Some(positions) &&
+        if doc.branch(parent).read_text_index() is Some(positions) &&
           positions.nodes.contains(item.id) {
           index += positions.preceding(item.id).1
         } else {

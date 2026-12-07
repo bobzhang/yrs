@@ -24,7 +24,8 @@ fn update_attribute(
 fn Text::rich_position(self : Text, index : Int32) -> RichPosition {
   guard index >= 0 else { abort("negative text index") }
   let attrs : Map[String, Any] = Map([])
-  if index > 0 && self.doc.branch(self.name).text_index is Some(positions) {
+  if index > 0 &&
+    self.doc.branch(self.name).read_text_index() is Some(positions) {
     let (item, offset) = positions.seek(index - 1, attrs)
     let next = offset + 1
     let right = if next < item.content.offset_length(self.doc) {
@@ -105,7 +106,7 @@ fn RichPosition::skip_deleted(self : RichPosition, item : Item) -> Unit {
     guard self.right is Some(id) && self.doc.items[id].deleted else { return }
     current = self.doc.items[id]
   }
-  if self.doc.branch(self.parent).text_index is Some(index) {
+  if self.doc.branch(self.parent).read_text_index() is Some(index) {
     let (rank, _) = index.preceding(current.id)
     if index.first_live(index.root, rank) is Some(next) {
       self.right = Some(next.id)

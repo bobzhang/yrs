@@ -13,6 +13,7 @@ priv struct TextIndexNode {
   mut live : Int32
   mut length : Int32
   mut formats : Array[(String, Any)]
+  mut dirty : Bool
 }
 
 ///|
@@ -20,6 +21,7 @@ priv struct TextIndex {
   byte_offsets : Bool
   nodes : Map[Id, TextIndexNode]
   mut root : Id?
+  mut pending_deletions : Bool
 }
 
 ///|
@@ -155,6 +157,7 @@ fn TextIndex::set_root(self : TextIndex, root : Id?) -> Unit {
 
 ///|
 fn TextIndex::insert(self : TextIndex, item : Item) -> Unit {
+  self.flush_deletions()
   let rank = match item.left {
     Some(left) => self.preceding(left).0 + 1
     None => 0
@@ -170,6 +173,7 @@ fn TextIndex::insert(self : TextIndex, item : Item) -> Unit {
     live: 0,
     length: 0,
     formats: [],
+    dirty: false,
   }
   self.nodes[item.id] = node
   self.refresh(node)
@@ -179,6 +183,7 @@ fn TextIndex::insert(self : TextIndex, item : Item) -> Unit {
 
 ///|
 fn TextIndex::update(self : TextIndex, item : Item) -> Unit {
+  self.flush_deletions()
   let mut cursor = self.nodes.get(item.id)
   while cursor is Some(node) {
     self.refresh(node)
@@ -187,7 +192,51 @@ fn TextIndex::update(self : TextIndex, item : Item) -> Unit {
 }
 
 ///|
+// Deletion changes summaries without moving nodes. Stop at the first
+// invalidated ancestor so nearby deletions can share their refresh work.
+fn TextIndex::invalidate_deleted(self : TextIndex, item : Item) -> Bool {
+  let mut cursor = self.nodes.get(item.id)
+  while cursor is Some(node) && !node.dirty {
+    node.dirty = true
+    if node.parent is None {
+      self.pending_deletions = true
+      return true
+    }
+    cursor = self.node(node.parent)
+  }
+  false
+}
+
+///|
+fn TextIndex::refresh_dirty(self : TextIndex, id : Id?) -> Unit {
+  guard self.node(id) is Some(node) && node.dirty else { return }
+  self.refresh_dirty(node.left)
+  self.refresh_dirty(node.right)
+  self.refresh(node)
+  node.dirty = false
+}
+
+///|
+fn TextIndex::flush_deletions(self : TextIndex) -> Unit {
+  if self.pending_deletions {
+    self.refresh_dirty(self.root)
+    self.pending_deletions = false
+  }
+}
+
+///|
+// Read through here before using cached lengths or attributes. Positional
+// reads inside a transaction must see every deletion made before the read.
+fn Branch::read_text_index(self : Branch) -> TextIndex? {
+  if self.text_index is Some(index) {
+    index.flush_deletions()
+  }
+  self.text_index
+}
+
+///|
 fn TextIndex::remove(self : TextIndex, id : Id) -> Unit {
+  self.flush_deletions()
   let (rank, _) = self.preceding(id)
   let (prefix, tail) = self.split(self.root, rank)
   let (_, suffix) = self.split(tail, 1)
@@ -207,6 +256,7 @@ pub fn Text::index_positions(self : Text) -> Unit {
     byte_offsets: self.doc.offset_kind() == Bytes,
     nodes: Map([]),
     root: None,
+    pending_deletions: false,
   }
   let mut cursor = branch.head
   while cursor is Some(id) {
@@ -412,7 +462,7 @@ pub fn Text::to_delta_range(
   guard start >= 0 && start <= end && end <= self.length() else {
     abort("text range out of bounds")
   }
-  let index = self.doc.branch(self.name).text_index
+  let index = self.doc.branch(self.name).read_text_index()
   self.indexed_delta(index, start, end)
 }
 
@@ -436,7 +486,7 @@ pub fn Transaction::text_change_bounds(
 ) -> TextChangeBounds? {
   guard !self.closed &&
     self.document.identity == text.doc.identity &&
-    self.document.branch(text.name).text_index is Some(index) else {
+    self.document.branch(text.name).read_text_index() is Some(index) else {
     return None
   }
   let seen : Set[Id] = Set([])

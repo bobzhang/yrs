@@ -969,7 +969,13 @@ fn Doc::mark_deleted(self : Doc, item : Item) -> Unit {
     if item.parent_sub is None &&
       item.parent is Some(parent) &&
       self.branch(parent).text_index is Some(index) {
-      index.update(item)
+      if self.active_transaction is Some(transaction) {
+        if index.invalidate_deleted(item) {
+          transaction.dirty_text_indexes.insert(parent)
+        }
+      } else {
+        index.update(item)
+      }
     }
     if self.active_transaction is Some(transaction) {
       transaction.removed.push(
