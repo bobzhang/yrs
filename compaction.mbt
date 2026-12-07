@@ -65,7 +65,6 @@ fn Doc::compact_ranges(
             )
           }
         }
-        a.keep = a.keep || b.keep
         a.content = content
         a.right = b.right
         if b.right is Some(right) {

@@ -4,37 +4,85 @@ pub fn Doc::skip_gc(self : Doc) -> Bool {
 }
 
 ///|
-fn Doc::keep_ranges(
-  self : Doc,
-  ranges : Array[(UInt64, UInt32, UInt32)],
-  keep : Bool,
-) -> Unit {
-  for (client, start, end) in ranges {
-    let blocks = self.clients.get(client).unwrap_or([])
-    for i in first_block_after(blocks, start)..<blocks.length() {
-      let item = blocks[i]
-      if item.id.clock >= end {
-        break
-      }
-      if item.id.clock + item.content.length().reinterpret_as_uint() <= start {
-        continue
-      }
-      let mut cursor = Some(item)
-      while cursor is Some(entry) {
-        if entry.keep == keep {
-          break
-        }
-        entry.keep = keep
-        if keep {
-          self.has_keep_marks = true
-        }
-        cursor = match entry.parent {
-          Some(Nested(id)) => self.find(id)
-          _ => None
-        }
-      }
+fn Doc::gc_children(self : Doc, branch : Branch) -> Array[Item] {
+  let children = []
+  let seen : Set[Id] = Set([])
+  let mut cursor = branch.head
+  while cursor is Some(id) && !seen.contains(id) {
+    seen.insert(id)
+    let child = self.items[id]
+    children.push(child)
+    cursor = child.right
+  }
+  for id in branch.values.values() {
+    let mut cursor = Some(id)
+    while cursor is Some(id) && !seen.contains(id) {
+      seen.insert(id)
+      let child = self.items[id]
+      children.push(child)
+      cursor = child.left
     }
   }
+  children
+}
+
+///|
+fn Doc::has_undo_retention(self : Doc, item : Item) -> Bool {
+  guard item.parent is Some(parent) else { return false }
+  self.undo_retention
+  .values()
+  .any(retention => {
+    retention.overlaps(item) && self.in_undo_scope(retention.scope, parent)
+  })
+}
+
+///|
+// A retained descendant also protects the identity and payload of its owners.
+// Visit only branches the collector would traverse, caching each decision for
+// the duration of this collection.
+fn Doc::kept_for_undo(self : Doc, item : Item, kept : Map[Id, Bool]) -> Bool {
+  if kept.get(item.id) is Some(keep) {
+    return keep
+  }
+  if self.has_undo_retention(item) {
+    return true
+  }
+  guard item.content is Shared(_) &&
+    self.roots.get(Nested(item.id)) is Some(branch) else {
+    return false
+  }
+  // A restored map item may link to a value under an older owner.
+  let parent : Parent? = Some(Nested(item.id))
+  let children = self
+    .gc_children(branch)
+    .filter(child => child.parent == parent)
+  let work : Array[(Item, Array[Item]?)] = [(item, Some(children))]
+  for child in children {
+    work.push((child, None))
+  }
+  while work.pop() is Some((current, children)) {
+    if kept.contains(current.id) {
+      continue
+    }
+    if children is Some(children) {
+      kept[current.id] = children.any(child => kept[child.id])
+    } else if self.has_undo_retention(current) {
+      kept[current.id] = true
+    } else if current.content is Shared(_) &&
+      self.roots.get(Nested(current.id)) is Some(branch) {
+      let parent : Parent? = Some(Nested(current.id))
+      let children = self
+        .gc_children(branch)
+        .filter(child => child.parent == parent)
+      work.push((current, Some(children)))
+      for child in children {
+        work.push((child, None))
+      }
+    } else {
+      kept[current.id] = false
+    }
+  }
+  kept[item.id]
 }
 
 ///|
@@ -45,17 +93,10 @@ fn Doc::collect_garbage(
   if ranges.is_empty() {
     return
   }
-  // Keep ownership is derived from all active managers, so clearing one
-  // history cannot release another manager's retained content.
-  if self.has_keep_marks {
-    for item in self.items.values() {
-      item.keep = false
-    }
-    self.has_keep_marks = false
-  }
-  for retained in self.undo_retention.values() {
-    self.keep_ranges(retained(), true)
-  }
+  let has_retention = self.undo_retention
+    .values()
+    .any(retention => !retention.clients.is_empty())
+  let kept : Map[Id, Bool] = Map([])
   let pending : Array[(Item, Bool)] = []
   for (client, start, end) in ranges {
     let blocks = self.clients.get(client).unwrap_or([])
@@ -70,27 +111,15 @@ fn Doc::collect_garbage(
     }
   }
   while pending.pop() is Some((item, parent_gc)) {
-    if !item.deleted || item.keep || item.content is Garbage(_) {
+    if !item.deleted ||
+      item.content is Garbage(_) ||
+      (has_retention && self.kept_for_undo(item, kept)) {
       continue
     }
     if item.content is Shared(_) &&
       self.roots.get(Nested(item.id)) is Some(branch) {
-      let seen : Set[Id] = Set([])
-      let mut cursor = branch.head
-      while cursor is Some(id) && !seen.contains(id) {
-        seen.insert(id)
-        let child = self.items[id]
+      for child in self.gc_children(branch) {
         pending.push((child, true))
-        cursor = child.right
-      }
-      for id in branch.values.values() {
-        let mut cursor = Some(id)
-        while cursor is Some(id) && !seen.contains(id) {
-          seen.insert(id)
-          let child = self.items[id]
-          pending.push((child, true))
-          cursor = child.left
-        }
       }
       branch.position_hint = None
       branch.head = None
