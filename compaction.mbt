@@ -65,16 +65,8 @@ fn Doc::compact_ranges(
             )
           }
         }
-        if a.parent_sub is None &&
-          a.parent is Some(parent) &&
-          self.branch(parent).text_index is Some(index) {
-          index.remove(b.id)
-          a.content = content
-          index.update(a)
-        } else {
-          a.content = content
-        }
         a.keep = a.keep || b.keep
+        a.content = content
         a.right = b.right
         if b.right is Some(right) {
           self.items[right].left = Some(a.id)
@@ -87,6 +79,12 @@ fn Doc::compact_ranges(
           if branch.heads.get(key) == Some(b.id) {
             branch.heads[key] = a.id
           }
+        }
+        if a.parent_sub is None &&
+          a.parent is Some(parent) &&
+          self.branch(parent).text_index is Some(index) {
+          index.remove(b.id)
+          index.update(a)
         }
         self.items.remove(b.id)
         blocks.remove(index) |> ignore
