@@ -97,8 +97,16 @@ fn RichPosition::insert(self : RichPosition, content : Content) -> Unit {
 
 ///|
 fn RichPosition::skip_deleted(self : RichPosition, item : Item) -> Unit {
+  let mut current = item
+  // A rich-text history can alternate isolated tombstones with live format
+  // markers. Walking short runs is cheaper than seeking separately for each.
+  for _ in 0..<8 {
+    self.forward(current)
+    guard self.right is Some(id) && self.doc.items[id].deleted else { return }
+    current = self.doc.items[id]
+  }
   if self.doc.branch(self.parent).text_index is Some(index) {
-    let (rank, _) = index.preceding(item.id)
+    let (rank, _) = index.preceding(current.id)
     if index.first_live(index.root, rank) is Some(next) {
       self.right = Some(next.id)
       self.left = next.left
@@ -106,8 +114,6 @@ fn RichPosition::skip_deleted(self : RichPosition, item : Item) -> Unit {
       self.right = None
       self.left = index.last_item()
     }
-  } else {
-    self.forward(item)
   }
 }
 

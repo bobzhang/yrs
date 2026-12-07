@@ -128,3 +128,29 @@ test "transaction bounds describe plain local remote and undo edits" {
   text.format(0, 2, [("bold", Bool(true))])
   assert_eq(windows.last(), Some(None))
 }
+
+///|
+test "short and long runs of tombstones preserve formatted insertion origins" {
+  let a = Doc(client_id=1UL, cleanup_formatting=false)
+  let b = Doc(client_id=1UL, cleanup_formatting=false)
+  let indexed = a.get_or_insert_text("text")
+  let plain = b.get_or_insert_text("text")
+  for text in [indexed, plain] {
+    text.insert(0, "a")
+    for i in 0..<100 {
+      text.insert_embed(1, Integer(i.to_int64()))
+      text.remove_range(1, 1)
+    }
+    text.insert_with_attributes(1, "b", [("b", Bool(true))])
+  }
+  indexed.index_positions()
+  for text in [indexed, plain] {
+    text.insert_with_attributes(1, "x", [("i", Bool(true))])
+    text.insert_with_attributes(2, "y", [("b", Bool(true))])
+  }
+  assert_eq(a.encode_state_as_update_v1(), b.encode_state_as_update_v1())
+  assert_eq(
+    indexed.to_delta().map(TextChunk::to_json),
+    plain.to_delta().map(TextChunk::to_json),
+  )
+}
