@@ -9,7 +9,7 @@ pub(all) struct Id {
 pub extend Id with Eq::{equal, not_equal}
 
 ///|
-pub extend Id with Compare::{compare, op_lt, op_le, op_ge, op_gt}
+pub extend Id with Compare::{compare, lt, le, ge, gt}
 
 ///|
 pub extend Id with Hash::{hash, hash_combine}
