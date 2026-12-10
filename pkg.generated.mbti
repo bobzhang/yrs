@@ -671,13 +671,13 @@ pub(all) struct Id {
 pub fn Id::compare(Self, Self) -> Int32
 pub fn Id::equal(Self, Self) -> Bool
 pub fn Id::from_json(@json.Json) -> Self raise DecodeError
+pub fn Id::ge(Self, Self) -> Bool
+pub fn Id::gt(Self, Self) -> Bool
 pub fn Id::hash(Self) -> Int32
 pub fn Id::hash_combine(Self, Hasher) -> Unit
+pub fn Id::le(Self, Self) -> Bool
+pub fn Id::lt(Self, Self) -> Bool
 pub fn Id::not_equal(Self, Self) -> Bool
-pub fn Id::op_ge(Self, Self) -> Bool
-pub fn Id::op_gt(Self, Self) -> Bool
-pub fn Id::op_le(Self, Self) -> Bool
-pub fn Id::op_lt(Self, Self) -> Bool
 pub fn Id::to_json(Self) -> @json.Json
 pub fn Id::to_repr(Self) -> @debug.Repr
 
