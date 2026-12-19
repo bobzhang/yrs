@@ -2,9 +2,9 @@
 /// A logical document version: observed insert clocks and deletion ranges.
 /// The snapshot owns its metadata; later edits do not mutate it.
 #derive(Debug)
-pub struct Snapshot {
-  priv state : StateVector
-  priv deletes : Map[UInt64, Array[(UInt32, UInt32)]]
+struct Snapshot {
+  state : StateVector
+  deletes : Map[UInt64, Array[(UInt32, UInt32)]]
 }
 
 ///|

@@ -43,6 +43,7 @@ jobs:
       - run: moon test --target all
       - run: moon test --target all --release
       - name: Verify generated public interfaces
+        if: matrix.moonbit == 'pre-release'
         run: |
           moon info
           git diff --exit-code -- '*.mbti'

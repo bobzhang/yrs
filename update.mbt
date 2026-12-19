@@ -1,10 +1,10 @@
 ///|
 /// A decoded, unintegrated update. Inspect or merge it without creating a replica.
-pub struct Update {
-  priv mut wire : Bytes
-  priv mut blocks : Array[RawItem]
-  priv deleted : IdSet
-  priv mut has_blocks : Bool
+struct Update {
+  mut wire : Bytes
+  mut blocks : Array[RawItem]
+  deleted : IdSet
+  mut has_blocks : Bool
 }
 
 ///|

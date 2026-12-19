@@ -1,7 +1,7 @@
 ///|
 /// lib0 v1 update decoder. Inputs are owned; returned buffers are snapshots.
-pub struct DecoderV1 {
-  priv reader : UpdateReader
+struct DecoderV1 {
+  reader : UpdateReader
 }
 
 ///|

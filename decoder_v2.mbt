@@ -1,8 +1,8 @@
 ///|
 /// lib0 v2 update decoder. Inputs are owned; returned buffers are snapshots.
-pub struct DecoderV2 {
-  priv reader : UpdateReader
-  priv mut ds_clock : UInt32
+struct DecoderV2 {
+  reader : UpdateReader
+  mut ds_clock : UInt32
 }
 
 ///|

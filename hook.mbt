@@ -22,8 +22,8 @@ impl RootRef with fn root(name) {
 ///|
 /// S is a phantom type: only the logical identity is stored, never a live handle.
 #warnings("-unused_type_variable")
-pub struct Hook[S] {
-  priv identity : BranchId
+struct Hook[S] {
+  identity : BranchId
 }
 
 ///|

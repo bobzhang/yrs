@@ -98,69 +98,63 @@ priv struct Branch {
 ///|
 /// A document replica. Each independently edited replica must use a distinct
 /// client ID. This initial API uses Yjs UTF-16 positions and retains tombstones.
-pub struct Doc {
+struct Doc {
   // Original subdocument options exist only while this content is unintegrated.
-  priv mut decoded_options : Any?
-  priv pending_weak : Set[Id]
-  priv weak_observers : Map[
+  mut decoded_options : Any?
+  pending_weak : Set[Id]
+  weak_observers : Map[
     Parent,
     Observer[String, (WeakEvent, Transaction) -> Unit],
   ]
-  priv identity : UInt64
-  priv mut active_transaction : Transaction?
-  priv mut notifying_transaction : Bool
-  priv deep_observers : Map[
+  identity : UInt64
+  mut active_transaction : Transaction?
+  mut notifying_transaction : Bool
+  deep_observers : Map[
     Parent,
     Observer[String, (ReadOnlyArray[Event], Transaction) -> Unit],
   ]
-  priv xml_observers : Map[
-    Parent,
-    Observer[String, (XmlEvent, Transaction) -> Unit],
-  ]
-  priv xml_text_observers : Map[
+  xml_observers : Map[Parent, Observer[String, (XmlEvent, Transaction) -> Unit]]
+  xml_text_observers : Map[
     Parent,
     Observer[String, (XmlTextEvent, Transaction) -> Unit],
   ]
-  priv array_observers : Map[
+  array_observers : Map[
     Parent,
     Observer[String, (ArrayEvent, Transaction) -> Unit],
   ]
-  priv text_observers : Map[
+  text_observers : Map[
     Parent,
     Observer[String, (TextEvent, Transaction) -> Unit],
   ]
-  priv map_observers : Map[
-    Parent,
-    Observer[String, (MapEvent, Transaction) -> Unit],
-  ]
-  priv before_observers : Observer[String, (Transaction) -> Unit]
-  priv after_observers : Observer[String, (Transaction) -> Unit]
-  priv cleanup_observers : Observer[String, (Transaction) -> Unit]
-  priv update_v1_observers : Observer[String, (Bytes, Transaction) -> Unit]
-  priv update_v2_observers : Observer[String, (Bytes, Transaction) -> Unit]
-  priv mut client : UInt64
-  priv document_guid : String
-  priv mut collection : String?
-  priv auto_loading : Bool
-  priv mut loading : Bool
-  priv cleanup_enabled : Bool
-  priv wire_gc : Bool
-  priv wire_encoding : Int32
-  priv mut owner : (Doc, Id)?
-  priv children_docs : Map[UInt64, Doc]
-  priv mut has_keep_marks : Bool
-  priv undo_retention : Map[String, () -> Array[(UInt64, UInt32, UInt32)]]
-  priv subdoc_observers : Observer[String, (SubdocsEvent, Transaction) -> Unit]
-  priv destroy_observers : Observer[String, (Doc) -> Unit]
-  priv state : StateVector
-  priv clients : Map[UInt64, Array[Item]]
-  priv items : Map[Id, Item]
-  priv roots : Map[Parent, Branch]
-  priv pending : Array[RawItem]
-  priv mut collect_deletes : Bool
-  priv deleted_items : Array[Item]
-  priv inserted_items : Array[Item]
-  priv deletes : Map[UInt64, Array[(UInt32, UInt32)]]
+  map_observers : Map[Parent, Observer[String, (MapEvent, Transaction) -> Unit]]
+  before_observers : Observer[String, (Transaction) -> Unit]
+  after_observers : Observer[String, (Transaction) -> Unit]
+  cleanup_observers : Observer[String, (Transaction) -> Unit]
+  update_v1_observers : Observer[String, (Bytes, Transaction) -> Unit]
+  update_v2_observers : Observer[String, (Bytes, Transaction) -> Unit]
+  mut client : UInt64
+  document_guid : String
+  mut collection : String?
+  auto_loading : Bool
+  mut loading : Bool
+  cleanup_enabled : Bool
+  wire_gc : Bool
+  wire_encoding : Int32
+  mut owner : (Doc, Id)?
+  children_docs : Map[UInt64, Doc]
+  mut has_keep_marks : Bool
+  undo_retention : Map[String, () -> Array[(UInt64, UInt32, UInt32)]]
+  subdoc_observers : Observer[String, (SubdocsEvent, Transaction) -> Unit]
+  destroy_observers : Observer[String, (Doc) -> Unit]
+  state : StateVector
+  clients : Map[UInt64, Array[Item]]
+  items : Map[Id, Item]
+  roots : Map[Parent, Branch]
+  pending : Array[RawItem]
+  mut collect_deletes : Bool
+  deleted_items : Array[Item]
+  inserted_items : Array[Item]
+  deletes : Map[UInt64, Array[(UInt32, UInt32)]]
 }
 
 ///|
@@ -786,9 +780,9 @@ fn Doc::add_delete(
 }
 
 ///|
-pub struct Text {
-  priv doc : Doc
-  priv name : Parent
+struct Text {
+  doc : Doc
+  name : Parent
 }
 
 ///|

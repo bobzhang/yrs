@@ -1,8 +1,8 @@
 ///|
-pub struct SubdocsEvent {
-  priv additions : ReadOnlyArray[Doc]
-  priv removals : ReadOnlyArray[Doc]
-  priv loads : ReadOnlyArray[Doc]
+struct SubdocsEvent {
+  additions : ReadOnlyArray[Doc]
+  removals : ReadOnlyArray[Doc]
+  loads : ReadOnlyArray[Doc]
 }
 
 ///|

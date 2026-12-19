@@ -24,22 +24,22 @@ pub(all) enum Event {
 }
 
 ///|
-pub struct XmlEvent {
-  priv added_ids : ReadOnlyArray[Id]
-  priv deleted_ids : ReadOnlyArray[Id]
-  priv node : XmlNode
-  priv route : ReadOnlyArray[PathSegment]
-  priv changes : ReadOnlyArray[Change]
-  priv entries : ReadOnlyArray[(String, EntryChange)]
-  priv changed_children : Bool
+struct XmlEvent {
+  added_ids : ReadOnlyArray[Id]
+  deleted_ids : ReadOnlyArray[Id]
+  node : XmlNode
+  route : ReadOnlyArray[PathSegment]
+  changes : ReadOnlyArray[Change]
+  entries : ReadOnlyArray[(String, EntryChange)]
+  changed_children : Bool
 }
 
 ///|
-pub struct XmlTextEvent {
-  priv text : XmlText
-  priv route : ReadOnlyArray[PathSegment]
-  priv changes : ReadOnlyArray[Delta]
-  priv entries : ReadOnlyArray[(String, EntryChange)]
+struct XmlTextEvent {
+  text : XmlText
+  route : ReadOnlyArray[PathSegment]
+  changes : ReadOnlyArray[Delta]
+  entries : ReadOnlyArray[(String, EntryChange)]
 }
 
 ///|

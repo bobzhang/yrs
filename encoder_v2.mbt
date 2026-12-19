@@ -1,8 +1,8 @@
 ///|
 /// lib0 v2 update encoder. `to_bytes` snapshots without consuming the encoder.
-pub struct EncoderV2 {
-  priv writer : UpdateWriter
-  priv mut ds_clock : UInt32
+struct EncoderV2 {
+  writer : UpdateWriter
+  mut ds_clock : UInt32
 }
 
 ///|

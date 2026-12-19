@@ -1,29 +1,29 @@
 ///|
 /// A grouped mutation scope. Metadata and encoded updates become stable when
 /// the scope closes. Use Doc::transact to commit even when the action raises.
-pub struct Transaction {
-  priv cleaned : IdSet
-  priv weak_changes : Set[Parent]
-  priv changed_parents : Array[Out]
-  priv mut sub_changed : Bool
-  priv sub_added : Map[UInt64, Doc]
-  priv sub_removed : Map[UInt64, Doc]
-  priv sub_loaded : Map[UInt64, Doc]
-  priv document : Doc
-  priv mut before : StateVector?
-  priv mut after : StateVector?
-  priv source : Bytes?
-  priv mut is_local : Bool
-  priv added : Array[(UInt64, UInt32, UInt32)]
-  priv capture_update : Bool
-  priv merge_ranges : Array[(UInt64, UInt32, UInt32)]
-  priv sequences : Set[Parent]
-  priv map_changes : Map[Parent, Map[String, (Id?, Out?)]]
-  priv removed : Array[(UInt64, UInt32, UInt32)]
-  priv mut frozen_items : Array[RawItem]?
-  priv mut encoded : Bytes?
-  priv mut encoded_v2 : Bytes?
-  priv mut closed : Bool
+struct Transaction {
+  cleaned : IdSet
+  weak_changes : Set[Parent]
+  changed_parents : Array[Out]
+  mut sub_changed : Bool
+  sub_added : Map[UInt64, Doc]
+  sub_removed : Map[UInt64, Doc]
+  sub_loaded : Map[UInt64, Doc]
+  document : Doc
+  mut before : StateVector?
+  mut after : StateVector?
+  source : Bytes?
+  mut is_local : Bool
+  added : Array[(UInt64, UInt32, UInt32)]
+  capture_update : Bool
+  merge_ranges : Array[(UInt64, UInt32, UInt32)]
+  sequences : Set[Parent]
+  map_changes : Map[Parent, Map[String, (Id?, Out?)]]
+  removed : Array[(UInt64, UInt32, UInt32)]
+  mut frozen_items : Array[RawItem]?
+  mut encoded : Bytes?
+  mut encoded_v2 : Bytes?
+  mut closed : Bool
 }
 
 ///|

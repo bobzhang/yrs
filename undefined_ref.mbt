@@ -1,10 +1,10 @@
 ///|
 /// Preserved compatibility branches for upstream XmlHook, SubDoc type-ref and
 /// Undefined type-ref values. Real subdocuments use content reference 9.
-pub struct UndefinedRef {
-  priv doc : Doc
-  priv name : Parent
-  priv reference : Int32
+struct UndefinedRef {
+  doc : Doc
+  name : Parent
+  reference : Int32
 }
 
 ///|

@@ -1,20 +1,20 @@
 ///|
-pub struct XmlFragment {
-  priv doc : Doc
-  priv name : Parent
+struct XmlFragment {
+  doc : Doc
+  name : Parent
 }
 
 ///|
-pub struct XmlElement {
-  priv doc : Doc
-  priv name : Parent
-  priv tag : String
+struct XmlElement {
+  doc : Doc
+  name : Parent
+  tag : String
 }
 
 ///|
-pub struct XmlText {
-  priv doc : Doc
-  priv name : Parent
+struct XmlText {
+  doc : Doc
+  name : Parent
 }
 
 ///|

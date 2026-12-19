@@ -46,10 +46,10 @@ pub fn Delta::to_json(self : Delta) -> Json {
 }
 
 ///|
-pub struct TextEvent {
-  priv route : ReadOnlyArray[PathSegment]
-  priv text : Text
-  priv changes : ReadOnlyArray[Delta]
+struct TextEvent {
+  route : ReadOnlyArray[PathSegment]
+  text : Text
+  changes : ReadOnlyArray[Delta]
 }
 
 ///|
@@ -63,12 +63,12 @@ pub fn TextEvent::delta(self : TextEvent) -> ReadOnlyArray[Delta] {
 }
 
 ///|
-pub struct ArrayEvent {
-  priv inserted_ids : ReadOnlyArray[Id]
-  priv removed_ids : ReadOnlyArray[Id]
-  priv route : ReadOnlyArray[PathSegment]
-  priv array : ArrayRef
-  priv changes : ReadOnlyArray[Change]
+struct ArrayEvent {
+  inserted_ids : ReadOnlyArray[Id]
+  removed_ids : ReadOnlyArray[Id]
+  route : ReadOnlyArray[PathSegment]
+  array : ArrayRef
+  changes : ReadOnlyArray[Change]
 }
 
 ///|

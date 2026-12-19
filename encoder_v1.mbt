@@ -1,7 +1,7 @@
 ///|
 /// lib0 v1 update encoder. `to_bytes` snapshots without consuming the encoder.
-pub struct EncoderV1 {
-  priv writer : UpdateWriter
+struct EncoderV1 {
+  writer : UpdateWriter
 }
 
 ///|

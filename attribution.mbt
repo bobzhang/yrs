@@ -17,8 +17,8 @@ pub fn[A] ContentAttribute::ContentAttribute(
 ///|
 /// Attribute equality is independent of order, as in Yrs.
 #derive(Debug)
-pub struct ContentAttributes[A] {
-  priv values : ReadOnlyArray[ContentAttribute[A]]
+struct ContentAttributes[A] {
+  values : ReadOnlyArray[ContentAttribute[A]]
 }
 
 ///|

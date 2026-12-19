@@ -108,23 +108,23 @@ pub fn[M] UndoEvent::origin(self : UndoEvent[M]) -> Bytes? {
 }
 
 ///|
-pub struct UndoManager[M] {
-  priv key : String
-  priv origin : Bytes
-  priv clock : () -> UInt64
-  priv timeout : UInt64
-  priv make_meta : () -> M
-  priv filter : (Transaction) -> Bool
-  priv scopes : Map[UInt64, (Doc, Set[Parent])]
-  priv tracked : Set[Bytes]
-  priv undo_items : Array[StackItem[M]]
-  priv redo_items : Array[StackItem[M]]
-  priv mut last_change : UInt64
-  priv mut mode : Int32
-  priv added_observers : Observer[String, (UndoEvent[M], Transaction) -> Unit]
-  priv updated_observers : Observer[String, (UndoEvent[M], Transaction) -> Unit]
-  priv popped_observers : Observer[String, (UndoEvent[M], Transaction) -> Unit]
-  priv cleared_observers : Observer[String, (Bool, Bool) -> Unit]
+struct UndoManager[M] {
+  key : String
+  origin : Bytes
+  clock : () -> UInt64
+  timeout : UInt64
+  make_meta : () -> M
+  filter : (Transaction) -> Bool
+  scopes : Map[UInt64, (Doc, Set[Parent])]
+  tracked : Set[Bytes]
+  undo_items : Array[StackItem[M]]
+  redo_items : Array[StackItem[M]]
+  mut last_change : UInt64
+  mut mode : Int32
+  added_observers : Observer[String, (UndoEvent[M], Transaction) -> Unit]
+  updated_observers : Observer[String, (UndoEvent[M], Transaction) -> Unit]
+  popped_observers : Observer[String, (UndoEvent[M], Transaction) -> Unit]
+  cleared_observers : Observer[String, (Bool, Bool) -> Unit]
 }
 
 ///|
