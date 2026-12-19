@@ -23,8 +23,8 @@ priv enum PathToken {
 ///|
 /// The JSONPath subset supported by Yrs: members, indices, wildcards, recursive
 /// descent, slices and unions. Predicate expressions are not supported.
-pub struct JsonPath {
-  priv tokens : Array[PathToken]
+struct JsonPath {
+  tokens : Array[PathToken]
 }
 
 ///|

@@ -3,8 +3,8 @@
 /// value. Dispatch order is unspecified. Removing a subscription takes effect
 /// immediately, including during an active dispatch. New subscriptions and
 /// replacements take effect on the next dispatch.
-pub struct Observer[K, F] {
-  priv callbacks : Map[K, Ref[F?]]
+struct Observer[K, F] {
+  callbacks : Map[K, Ref[F?]]
 }
 
 ///|

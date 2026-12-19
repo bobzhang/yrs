@@ -1,7 +1,7 @@
 ///|
 /// Owned, bounds-checked lib0 input cursor. Failed fixed-width reads do not advance.
-pub struct Cursor {
-  priv reader : Reader
+struct Cursor {
+  reader : Reader
 }
 
 ///|
@@ -41,8 +41,8 @@ pub impl Read for Cursor with fn read_u8(self) {
 
 ///|
 /// Growable lib0 output. `to_bytes` returns an owned snapshot without consuming it.
-pub struct ByteWriter {
-  priv writer : Writer
+struct ByteWriter {
+  writer : Writer
 }
 
 ///|

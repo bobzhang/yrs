@@ -1,7 +1,7 @@
 ///|
-pub struct ArrayRef {
-  priv doc : Doc
-  priv name : Parent
+struct ArrayRef {
+  doc : Doc
+  name : Parent
 }
 
 ///|
@@ -113,9 +113,9 @@ pub fn ArrayRef::remove_range(
 }
 
 ///|
-pub struct MapRef {
-  priv doc : Doc
-  priv name : Parent
+struct MapRef {
+  doc : Doc
+  name : Parent
 }
 
 ///|

@@ -1,7 +1,7 @@
 ///|
-pub struct WeakEvent {
-  priv weak : WeakRef
-  priv route : ReadOnlyArray[PathSegment]
+struct WeakEvent {
+  weak : WeakRef
+  route : ReadOnlyArray[PathSegment]
 }
 
 ///|

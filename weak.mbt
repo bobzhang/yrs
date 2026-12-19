@@ -24,8 +24,8 @@ pub fn LinkSource::is_single(self : LinkSource) -> Bool {
 }
 
 ///|
-pub struct WeakPrelim {
-  priv link : LinkSource
+struct WeakPrelim {
+  link : LinkSource
 }
 
 ///|
@@ -39,10 +39,10 @@ pub fn WeakPrelim::source(self : WeakPrelim) -> LinkSource {
 }
 
 ///|
-pub struct WeakRef {
-  priv doc : Doc
-  priv name : Parent
-  priv link : LinkSource
+struct WeakRef {
+  doc : Doc
+  name : Parent
+  link : LinkSource
 }
 
 ///|

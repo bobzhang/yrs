@@ -6,8 +6,8 @@ pub(all) struct AwarenessEntry {
 }
 
 ///|
-pub struct AwarenessUpdate {
-  priv clients : Map[UInt64, AwarenessEntry]
+struct AwarenessUpdate {
+  clients : Map[UInt64, AwarenessEntry]
 }
 
 ///|
@@ -98,14 +98,14 @@ pub extend AwarenessError with Debug::{to_repr}
 ///|
 /// Ephemeral presence state. Supply the host clock in milliseconds so the same
 /// implementation works in browsers, native programs and deterministic tests.
-pub struct Awareness {
-  priv document : Doc
-  priv states : Map[UInt64, AwarenessState]
-  priv clock : () -> UInt64
-  priv changes : Observer[String, (Awareness, AwarenessSummary, Bytes?) -> Unit]
-  priv updates : Observer[String, (Awareness, AwarenessSummary, Bytes?) -> Unit]
-  priv mut notifying_change : Bool
-  priv mut notifying_update : Bool
+struct Awareness {
+  document : Doc
+  states : Map[UInt64, AwarenessState]
+  clock : () -> UInt64
+  changes : Observer[String, (Awareness, AwarenessSummary, Bytes?) -> Unit]
+  updates : Observer[String, (Awareness, AwarenessSummary, Bytes?) -> Unit]
+  mut notifying_change : Bool
+  mut notifying_update : Bool
 }
 
 ///|

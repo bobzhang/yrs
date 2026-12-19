@@ -20,10 +20,10 @@ pub fn EntryChange::to_json(self : EntryChange) -> Json {
 }
 
 ///|
-pub struct MapEvent {
-  priv route : ReadOnlyArray[PathSegment]
-  priv map : MapRef
-  priv changes : ReadOnlyArray[(String, EntryChange)]
+struct MapEvent {
+  route : ReadOnlyArray[PathSegment]
+  map : MapRef
+  changes : ReadOnlyArray[(String, EntryChange)]
 }
 
 ///|

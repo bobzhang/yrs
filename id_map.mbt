@@ -1,7 +1,7 @@
 ///|
 /// Metadata indexed by CRDT identity ranges. Overlaps union their attributes.
-pub struct IdMap[A] {
-  priv clients : Map[UInt64, Array[AttrRange[A]]]
+struct IdMap[A] {
+  clients : Map[UInt64, Array[AttrRange[A]]]
 }
 
 ///|

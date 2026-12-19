@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/yrs"
 
 import {
@@ -117,18 +117,14 @@ pub impl FromAny for Any
 pub impl ToAny for Any
 pub impl Eq for Any
 
-pub struct ArrayEvent {
-  // private fields
-}
+type ArrayEvent
 pub fn ArrayEvent::delta(Self) -> ReadOnlyArray[Change]
 pub fn ArrayEvent::inserts(Self) -> ReadOnlyArray[Id]
 pub fn ArrayEvent::path(Self) -> ReadOnlyArray[PathSegment]
 pub fn ArrayEvent::removes(Self) -> ReadOnlyArray[Id]
 pub fn ArrayEvent::target(Self) -> ArrayRef
 
-pub struct ArrayRef {
-  // private fields
-}
+type ArrayRef
 pub fn ArrayRef::default_prelim() -> In
 pub fn ArrayRef::equal(Self, Self) -> Bool
 pub fn ArrayRef::from_branch(Doc, BranchId) -> Self?
@@ -199,9 +195,7 @@ pub fn[A : Eq] AttrRange::equal(Self[A], Self[A]) -> Bool
 pub fn[A : Eq] AttrRange::not_equal(Self[A], Self[A]) -> Bool
 pub fn[A : @debug.Debug] AttrRange::to_repr(Self[A]) -> @debug.Repr
 
-pub struct Awareness {
-  // private fields
-}
+type Awareness
 pub fn Awareness::Awareness(Doc, clock~ : () -> UInt64) -> Self
 pub fn Awareness::apply_update(Self, AwarenessUpdate, origin? : Bytes) -> AwarenessSummary?
 pub fn Awareness::clean_local_state(Self) -> Unit
@@ -256,9 +250,7 @@ pub fn AwarenessSummary::equal(Self, Self) -> Bool
 pub fn AwarenessSummary::not_equal(Self, Self) -> Bool
 pub fn AwarenessSummary::to_repr(Self) -> @debug.Repr
 
-pub struct AwarenessUpdate {
-  // private fields
-}
+type AwarenessUpdate
 pub fn AwarenessUpdate::AwarenessUpdate(entries? : Array[(UInt64, AwarenessEntry)]) -> Self
 pub fn AwarenessUpdate::decode_v1(Bytes) -> Self raise DecodeError
 pub fn AwarenessUpdate::encode_v1(Self) -> Bytes
@@ -295,9 +287,7 @@ pub fn BranchId::not_equal(Self, Self) -> Bool
 pub fn BranchId::to_json(Self) -> @json.Json
 pub fn BranchId::to_repr(Self) -> @debug.Repr
 
-pub struct ByteWriter {
-  // private fields
-}
+type ByteWriter
 pub fn ByteWriter::ByteWriter() -> Self
 pub fn ByteWriter::to_bytes(Self) -> Bytes
 pub fn ByteWriter::write_all(Self, Bytes) -> Unit
@@ -343,9 +333,7 @@ pub fn[A : Eq] ContentAttribute::not_equal(Self[A], Self[A]) -> Bool
 pub fn[A : @debug.Debug] ContentAttribute::to_repr(Self[A]) -> @debug.Repr
 
 #derive(@debug.Debug)
-pub struct ContentAttributes[A] {
-  // private fields
-}
+type ContentAttributes[A]
 pub fn[A] ContentAttributes::ContentAttributes(values? : Array[ContentAttribute[A]]) -> Self[A]
 pub fn[A] ContentAttributes::as_array(Self[A]) -> Array[ContentAttribute[A]]
 pub fn[A : Eq] ContentAttributes::equal(Self[A], Self[A]) -> Bool
@@ -355,9 +343,7 @@ pub fn[A : Eq] ContentAttributes::not_equal(Self[A], Self[A]) -> Bool
 pub fn[A : @debug.Debug] ContentAttributes::to_repr(Self[A]) -> @debug.Repr
 pub impl[A : Eq] Eq for ContentAttributes[A]
 
-pub struct Cursor {
-  // private fields
-}
+type Cursor
 pub fn Cursor::Cursor(Bytes) -> Self
 pub fn Cursor::has_content(Self) -> Bool
 pub fn Cursor::position(Self) -> Int32
@@ -378,9 +364,7 @@ pub fn Cursor::read_var_uint(Self) -> UInt64 raise DecodeError
 pub fn Cursor::remaining(Self) -> Int32
 pub impl Read for Cursor
 
-pub struct DecoderV1 {
-  // private fields
-}
+type DecoderV1
 pub fn DecoderV1::DecoderV1(Bytes) -> Self
 pub fn DecoderV1::read_any(Self) -> Any raise DecodeError
 pub fn DecoderV1::read_buf(Self) -> Bytes raise DecodeError
@@ -413,9 +397,7 @@ pub fn DecoderV1::reset_ds_cur_val(Self) -> Unit
 pub impl Decoder for DecoderV1
 pub impl Read for DecoderV1
 
-pub struct DecoderV2 {
-  // private fields
-}
+type DecoderV2
 pub fn DecoderV2::DecoderV2(Bytes) -> Self raise DecodeError
 pub fn DecoderV2::read_any(Self) -> Any raise DecodeError
 pub fn DecoderV2::read_buf(Self) -> Bytes raise DecodeError
@@ -483,9 +465,7 @@ pub(all) struct Diff[M] {
   ychange : M?
 }
 
-pub struct Doc {
-  // private fields
-}
+type Doc
 pub fn Doc::Doc(client_id~ : UInt64, guid? : String, collection_id? : String, auto_load? : Bool, should_load? : Bool, offset_kind? : OffsetKind, skip_gc? : Bool, cleanup_formatting? : Bool) -> Self
 pub fn Doc::apply_update(Self, Update) -> Unit raise DecodeError
 pub fn Doc::apply_update_v1(Self, Bytes) -> Unit raise DecodeError
@@ -556,9 +536,7 @@ pub fn Doc::unobserve_update_v2(Self, String) -> Bool
 pub impl FromOut for Doc
 pub impl Eq for Doc
 
-pub struct EncoderV1 {
-  // private fields
-}
+type EncoderV1
 pub fn EncoderV1::EncoderV1() -> Self
 pub fn EncoderV1::reset_ds_cur_val(Self) -> Unit
 pub fn EncoderV1::to_bytes(Self) -> Bytes raise DecodeError
@@ -591,9 +569,7 @@ pub fn EncoderV1::write_var_uint(Self, UInt64) -> Unit
 pub impl Encoder for EncoderV1
 pub impl Write for EncoderV1
 
-pub struct EncoderV2 {
-  // private fields
-}
+type EncoderV2
 pub fn EncoderV2::EncoderV2() -> Self
 pub fn EncoderV2::reset_ds_cur_val(Self) -> Unit
 pub fn EncoderV2::to_bytes(Self) -> Bytes raise DecodeError
@@ -644,9 +620,7 @@ pub(all) enum Event {
 pub fn Event::path(Self) -> ReadOnlyArray[PathSegment]
 pub fn Event::target(Self) -> Out
 
-pub struct Hook[S] {
-  // private fields
-}
+type Hook[S]
 pub fn[S] Hook::Hook(BranchId) -> Self[S]
 pub fn[S] Hook::equal(Self[S], Self[S]) -> Bool
 pub fn[S] Hook::from_json(@json.Json) -> Self[S] raise DecodeError
@@ -681,9 +655,7 @@ pub fn Id::not_equal(Self, Self) -> Bool
 pub fn Id::to_json(Self) -> @json.Json
 pub fn Id::to_repr(Self) -> @debug.Repr
 
-pub struct IdMap[A] {
-  // private fields
-}
+type IdMap[A]
 pub fn[A] IdMap::IdMap() -> Self[A]
 pub fn[A] IdMap::as_id_set(Self[A]) -> IdSet
 pub fn[A] IdMap::attributions(Self[A], BlockRange) -> Array[AttrRange[A]]
@@ -708,9 +680,7 @@ pub fn[A : Eq] IdMap::not_equal(Self[A], Self[A]) -> Bool
 pub fn[A : Eq] IdMap::remove(Self[A], BlockRange) -> Unit
 pub impl[A : Eq] Eq for IdMap[A]
 
-pub struct IdSet {
-  // private fields
-}
+type IdSet
 pub fn IdSet::IdSet(ranges? : Array[(UInt64, UInt32, UInt32)]) -> Self
 pub fn IdSet::client_ids(Self) -> Array[UInt64]
 pub fn IdSet::contains(Self, Id) -> Bool
@@ -767,9 +737,7 @@ pub fn IndexScope::to_repr(Self) -> @debug.Repr
 pub impl Decode for IndexScope
 pub impl Encode for IndexScope
 
-pub struct JsonPath {
-  // private fields
-}
+type JsonPath
 pub fn JsonPath::parse(String) -> Self raise JsonPathError
 
 #derive(Eq, @debug.Debug)
@@ -788,17 +756,13 @@ pub fn LinkSource::to_xml_string(Self, Doc) -> String
 pub fn LinkSource::try_deref_value(Self, Doc) -> Out?
 pub fn LinkSource::unquote(Self, Doc) -> Array[Out]
 
-pub struct MapEvent {
-  // private fields
-}
+type MapEvent
 pub fn MapEvent::keys(Self) -> Map[String, EntryChange]
 pub fn MapEvent::path(Self) -> ReadOnlyArray[PathSegment]
 pub fn MapEvent::target(Self) -> MapRef
 pub fn MapEvent::to_json(Self) -> @json.Json
 
-pub struct MapRef {
-  // private fields
-}
+type MapRef
 pub fn MapRef::clear(Self) -> Unit
 pub fn MapRef::contains_key(Self, String) -> Bool
 pub fn MapRef::default_prelim() -> In
@@ -873,9 +837,7 @@ pub impl[S] Eq for Nested[S]
 pub impl[S] Hash for Nested[S]
 pub impl[S] @debug.Debug for Nested[S]
 
-pub struct Observer[K, F] {
-  // private fields
-}
+type Observer[K, F]
 pub fn[K : Hash + Eq, F] Observer::Observer() -> Self[K, F]
 pub fn[K, F] Observer::has_subscribers(Self[K, F]) -> Bool
 pub fn[K : Hash + Eq, F] Observer::subscribe(Self[K, F], K, F) -> Unit
@@ -963,9 +925,7 @@ pub impl[S] Hash for Root[S]
 pub impl[S] @debug.Debug for Root[S]
 
 #derive(@debug.Debug)
-pub struct Snapshot {
-  // private fields
-}
+type Snapshot
 pub fn Snapshot::Snapshot(state? : StateVector, deletions? : Array[(UInt64, UInt32, UInt32)], delete_set? : IdSet) -> Self
 pub fn Snapshot::decode(&Decoder) -> Self raise DecodeError
 pub fn Snapshot::decode_v1(Bytes) -> Self raise DecodeError
@@ -998,9 +958,7 @@ pub fn[M] StackItem::set_meta(Self[M], M) -> Unit
 pub fn[M] StackItem::to_json(Self[M], (M) -> @json.Json) -> @json.Json
 
 #derive(@debug.Debug)
-pub struct StateVector {
-  // private fields
-}
+type StateVector
 pub fn StateVector::StateVector(entries? : Array[(UInt64, UInt32)]) -> Self
 pub fn StateVector::contains(Self, Id) -> Bool
 pub fn StateVector::contains_client(Self, UInt64) -> Bool
@@ -1052,9 +1010,7 @@ pub fn StickyIndex::to_repr(Self) -> @debug.Repr
 pub impl Decode for StickyIndex
 pub impl Encode for StickyIndex
 
-pub struct SubdocsEvent {
-  // private fields
-}
+type SubdocsEvent
 pub fn SubdocsEvent::added(Self) -> ReadOnlyArray[Doc]
 pub fn SubdocsEvent::loaded(Self) -> ReadOnlyArray[Doc]
 pub fn SubdocsEvent::removed(Self) -> ReadOnlyArray[Doc]
@@ -1065,9 +1021,7 @@ pub(all) enum SyncMessage {
   Update(Bytes)
 }
 
-pub struct Text {
-  // private fields
-}
+type Text
 pub fn Text::apply_delta(Self, Array[DeltaOf[In]]) -> Unit
 pub fn Text::default_prelim() -> In
 pub fn[M] Text::diff(Self, (YChange) -> M) -> Array[Diff[M]]
@@ -1112,16 +1066,12 @@ pub(all) struct TextChunk {
 }
 pub fn TextChunk::to_json(Self) -> @json.Json
 
-pub struct TextEvent {
-  // private fields
-}
+type TextEvent
 pub fn TextEvent::delta(Self) -> ReadOnlyArray[DeltaOf[Out]]
 pub fn TextEvent::path(Self) -> ReadOnlyArray[PathSegment]
 pub fn TextEvent::target(Self) -> Text
 
-pub struct Transaction {
-  // private fields
-}
+type Transaction
 pub fn Transaction::after_state(Self) -> StateVector
 pub fn Transaction::before_state(Self) -> StateVector
 pub fn Transaction::changed_parent_types(Self) -> ReadOnlyArray[Out]
@@ -1165,9 +1115,7 @@ pub fn TypeRef::to_repr(Self) -> @debug.Repr
 pub impl Decode for TypeRef
 pub impl Encode for TypeRef
 
-pub struct UndefinedRef {
-  // private fields
-}
+type UndefinedRef
 pub fn UndefinedRef::as_array(Self) -> ArrayRef
 pub fn UndefinedRef::as_map(Self) -> MapRef
 pub fn UndefinedRef::as_text(Self) -> Text
@@ -1197,9 +1145,7 @@ pub fn UndoEventKind::equal(Self, Self) -> Bool
 pub fn UndoEventKind::not_equal(Self, Self) -> Bool
 pub fn UndoEventKind::to_repr(Self) -> @debug.Repr
 
-pub struct UndoManager[M] {
-  // private fields
-}
+type UndoManager[M]
 pub fn[M : Default] UndoManager::UndoManager(clock~ : () -> UInt64, capture_timeout_millis? : UInt64, tracked_origins? : Array[Bytes], capture_transaction? : (Transaction) -> Bool, init_undo_stack? : Array[StackItem[M]], init_redo_stack? : Array[StackItem[M]]) -> Self[M]
 pub fn[M] UndoManager::as_origin(Self[M]) -> Bytes
 pub fn[M] UndoManager::can_redo(Self[M]) -> Bool
@@ -1226,9 +1172,7 @@ pub fn[M] UndoManager::unobserve_item_popped(Self[M], String) -> Bool
 pub fn[M] UndoManager::unobserve_item_updated(Self[M], String) -> Bool
 pub fn[M] UndoManager::unobserve_stack_cleared(Self[M], String) -> Bool
 
-pub struct Update {
-  // private fields
-}
+type Update
 pub fn Update::Update() -> Self
 pub fn Update::decode(&Decoder) -> Self raise DecodeError
 pub fn Update::decode_v1(Bytes) -> Self raise DecodeError
@@ -1248,15 +1192,11 @@ pub fn Update::state_vector_lower(Self) -> StateVector
 pub impl Decode for Update
 pub impl Encode for Update
 
-pub struct WeakEvent {
-  // private fields
-}
+type WeakEvent
 pub fn WeakEvent::path(Self) -> ReadOnlyArray[PathSegment]
 pub fn WeakEvent::target(Self) -> WeakRef
 
-pub struct WeakPrelim {
-  // private fields
-}
+type WeakPrelim
 pub fn WeakPrelim::WeakPrelim(LinkSource) -> Self
 pub fn WeakPrelim::get_string(Self, Doc) -> String
 pub fn WeakPrelim::source(Self) -> LinkSource
@@ -1264,9 +1204,7 @@ pub fn[T : FromOut] WeakPrelim::try_deref(Self, Doc) -> Result[T, Out?]
 pub fn WeakPrelim::try_deref_value(Self, Doc) -> Out?
 pub fn WeakPrelim::unquote(Self, Doc) -> Array[Out]
 
-pub struct WeakRef {
-  // private fields
-}
+type WeakRef
 pub fn WeakRef::as_prelim(Self) -> WeakPrelim
 pub fn WeakRef::branch_id(Self) -> BranchId
 pub fn WeakRef::end_id(Self) -> Id?
@@ -1294,9 +1232,7 @@ pub impl FromOut for WeakRef
 pub impl SharedRef for WeakRef
 pub impl Eq for WeakRef
 
-pub struct XmlElement {
-  // private fields
-}
+type XmlElement
 pub fn XmlElement::as_fragment(Self) -> XmlFragment
 pub fn XmlElement::as_map(Self) -> MapRef
 pub fn XmlElement::attributes(Self) -> Array[(String, Out)]
@@ -1324,9 +1260,7 @@ pub impl FromOut for XmlElement
 pub impl SharedRef for XmlElement
 pub impl Eq for XmlElement
 
-pub struct XmlEvent {
-  // private fields
-}
+type XmlEvent
 pub fn XmlEvent::added(Self) -> ReadOnlyArray[Id]
 pub fn XmlEvent::children_changed(Self) -> Bool
 pub fn XmlEvent::deleted(Self) -> ReadOnlyArray[Id]
@@ -1335,9 +1269,7 @@ pub fn XmlEvent::keys(Self) -> Map[String, EntryChange]
 pub fn XmlEvent::path(Self) -> ReadOnlyArray[PathSegment]
 pub fn XmlEvent::target(Self) -> XmlNode
 
-pub struct XmlFragment {
-  // private fields
-}
+type XmlFragment
 pub fn XmlFragment::as_map(Self) -> MapRef
 pub fn XmlFragment::attributes(Self) -> Array[(String, Out)]
 pub fn XmlFragment::children(Self) -> Array[XmlNode]
@@ -1404,9 +1336,7 @@ pub fn XmlNode::try_from_out(Out) -> Result[Self, Out]
 pub impl AsPrelim for XmlNode
 pub impl FromOut for XmlNode
 
-pub struct XmlText {
-  // private fields
-}
+type XmlText
 pub fn XmlText::as_map(Self) -> MapRef
 pub fn XmlText::as_text(Self) -> Text
 pub fn XmlText::attributes(Self) -> Array[(String, Out)]
@@ -1438,9 +1368,7 @@ pub impl FromOut for XmlText
 pub impl SharedRef for XmlText
 pub impl Eq for XmlText
 
-pub struct XmlTextEvent {
-  // private fields
-}
+type XmlTextEvent
 pub fn XmlTextEvent::delta(Self) -> ReadOnlyArray[DeltaOf[Out]]
 pub fn XmlTextEvent::keys(Self) -> Map[String, EntryChange]
 pub fn XmlTextEvent::path(Self) -> ReadOnlyArray[PathSegment]

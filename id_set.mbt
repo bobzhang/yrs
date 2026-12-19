@@ -2,9 +2,9 @@
 /// A normalized set of CRDT clock ranges. End clocks are exclusive.
 /// Like Yrs, zero-length insertion retains the client entry: length/is_empty
 /// count clients even when ranges() is empty. Difference/intersection prune them.
-pub struct IdSet {
-  priv mut ranges : Array[(UInt64, UInt32, UInt32)]
-  priv mut clients : Set[UInt64]
+struct IdSet {
+  mut ranges : Array[(UInt64, UInt32, UInt32)]
+  mut clients : Set[UInt64]
 }
 
 ///|
