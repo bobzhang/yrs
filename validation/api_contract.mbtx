@@ -1,0 +1,212 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn find_root() -> String {
+  let mut dir = @fs.realpath(".")
+  while true {
+    let mod_file = "\{dir}/moon.mod"
+    let contract_file = "\{dir}/validation/api-contract.json"
+    if @fs.exists(mod_file) && @fs.exists(contract_file) {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) => {
+        if idx == 0 {
+          fail("could not locate repository root containing moon.mod")
+        }
+        dir = dir[:idx].to_owned()
+      }
+      None => fail("could not locate repository root containing moon.mod")
+    }
+  }
+  fail("could not locate repository root containing moon.mod")
+}
+
+///|
+fn as_object(value : Json, context : String) -> Map[String, Json] raise {
+  guard value is Object(map) else {
+    fail("expected JSON object for \{context}")
+  }
+  map
+}
+
+///|
+fn as_array(value : Json, context : String) -> Array[Json] raise {
+  guard value is Array(items) else {
+    fail("expected JSON array for \{context}")
+  }
+  items
+}
+
+///|
+fn as_string(value : Json, context : String) -> String raise {
+  guard value is String(s) else { fail("expected JSON string for \{context}") }
+  s
+}
+
+///|
+fn field(obj : Map[String, Json], key : String, context : String) -> Json raise {
+  guard obj.get(key) is Some(value) else {
+    fail("missing field '\{key}' in \{context}")
+  }
+  value
+}
+
+///|
+fn print_help() -> Unit {
+  println(
+    "Usage: moon run validation/api_contract.mbtx [-- --help]\n\nCheck that the reviewed CRDT contract accounts for every pinned public declaration/member.",
+  )
+}
+
+///|
+async fn run() -> Unit {
+  let args = @env.args()
+  for i in 1..<args.length() {
+    match args[i] {
+      "-h" | "--help" => {
+        print_help()
+        return
+      }
+      other => fail("unexpected argument: \{other}")
+    }
+  }
+  let root = find_root()
+  let inventory_text = @fs.read_text(
+    "\{root}/validation/public-api-inventory.json",
+  )
+  let contract_text = @fs.read_text("\{root}/validation/api-contract.json")
+  let inventory = as_object(
+    @json.parse(inventory_text),
+    "public-api-inventory.json",
+  )
+  let contract = as_object(@json.parse(contract_text), "api-contract.json")
+  let reference = as_string(
+    field(contract, "reference", "api-contract.json"),
+    "contract.reference",
+  )
+  let upstream = as_string(
+    field(inventory, "upstream", "public-api-inventory.json"),
+    "inventory.upstream",
+  )
+  if reference != upstream {
+    fail(
+      "contract reference '\{reference}' != inventory upstream '\{upstream}'",
+    )
+  }
+  let expected : Map[String, Array[Json]] = Map([])
+  let inv_decls = as_array(
+    field(inventory, "declarations", "public-api-inventory.json"),
+    "inventory.declarations",
+  )
+  for decl_json in inv_decls {
+    let decl = as_object(decl_json, "inventory declaration")
+    let path = as_string(field(decl, "path", "inventory declaration"), "path")
+    let members_json = as_array(
+      field(decl, "members", "inventory declaration"),
+      "members",
+    )
+    let member_names : Array[Json] = []
+    for member_json in members_json {
+      let entry = as_object(member_json, "inventory member")
+      member_names.push(field(entry, "name", "inventory member"))
+    }
+    expected[path] = member_names
+  }
+  let groups = as_object(
+    field(contract, "groups", "api-contract.json"),
+    "contract.groups",
+  )
+  let seen : Map[String, Array[Json]] = Map([])
+  let mut total_members = 0
+  for name, group_json in groups {
+    let group = as_object(group_json, "group '\{name}'")
+    let surface = as_string(
+      field(group, "surface", "group '\{name}'"),
+      "group '\{name}'.surface",
+    )
+    let adaptation = as_string(
+      field(group, "adaptation", "group '\{name}'"),
+      "group '\{name}'.adaptation",
+    )
+    let evidence_list = as_array(
+      field(group, "evidence", "group '\{name}'"),
+      "group '\{name}'.evidence",
+    )
+    if surface.is_empty() || adaptation.is_empty() || evidence_list.is_empty() {
+      fail(
+        "group '\{name}' must have non-empty surface, adaptation, and evidence",
+      )
+    }
+    for evidence_json in evidence_list {
+      let evidence = as_string(evidence_json, "group '\{name}'.evidence item")
+      let full_path = "\{root}/\{evidence}"
+      let is_regular = if @fs.exists(full_path) {
+        @fs.kind(full_path, follow_symlink=true) == @fs.FileKind::Regular
+      } else {
+        false
+      }
+      if !is_regular {
+        fail("missing evidence file for group '\{name}': \{evidence}")
+      }
+    }
+    let decls = as_object(
+      field(group, "declarations", "group '\{name}'"),
+      "group '\{name}'.declarations",
+    )
+    for path, members_json in decls {
+      let members = as_array(
+        members_json,
+        "group '\{name}'.declarations[\{path}]",
+      )
+      if seen.contains(path) {
+        fail("duplicate disposition: \{path}")
+      }
+      match expected.get(path) {
+        Some(exp_members) =>
+          if exp_members != members {
+            fail("unreviewed declaration/member change: \{path}")
+          }
+        None => fail("unreviewed declaration/member change: \{path}")
+      }
+      seen[path] = members
+      total_members += members.length()
+    }
+  }
+  let missing : Array[String] = []
+  for path, _ in expected {
+    if !seen.contains(path) {
+      missing.push(path)
+    }
+  }
+  if !missing.is_empty() {
+    missing.sort_by(fn(a, b) { a.lexical_compare(b) })
+    let missing_list = missing.join(", ")
+    fail("unreviewed declarations: \{missing_list}")
+  }
+  println(
+    "CRDT API audit: \{seen.length()} declarations, \{total_members} members, \{groups.length()} capability/adaptation groups accounted for",
+  )
+  println(
+    "This is a completeness checklist; semantic evidence comes from the linked tests and oracles.",
+  )
+}
+
+///|
+fn main {
+  run() catch {
+    err => {
+      @stdio.stderr.text.write("Error: \{err}\n") catch {
+        _ => ()
+      }
+      @env.exit(1)
+    }
+  }
+}

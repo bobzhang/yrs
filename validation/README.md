@@ -40,14 +40,14 @@ The complete release gate is split into 13 suites, shared by local validation
 and `.github/workflows/ci.yml`. Run one with:
 
 ```sh
-python3 validation/release.py --suite weak
-python3 validation/api_contract.py
+moon run validation/release.mbtx -- --suite weak
+moon run validation/api_contract.mbtx
 ```
 
 Available suites: `core`, `values`, `contracts`, `wire`, `history`, `lifecycle`,
 `weak`, `undo`, `undo-yjs`, `undo-yjs-native`, `undo-high-clocks`, `undo-observer`,
 and `undo-observer-native`. After all suites finish,
-`python3 validation/release.py --verify` rejects missing/failed runs or library
+`moon run validation/release.mbtx -- --verify` rejects missing/failed runs or library
 source hashes different from the current checkout. Per-command logs are saved
 under `_build/release-logs/`. CI retains these logs and the detailed JSON reports.
 Unit tests run in debug and release modes on both Linux and macOS, across all
@@ -59,7 +59,7 @@ synchronously so pipe backpressure bounds queued output. The original buffered
 repeat the release check with the same 2 GiB heap bound:
 
 ```sh
-NODE_OPTIONS=--max-old-space-size=2048 python3 validation/release.py --suite core
+NODE_OPTIONS=--max-old-space-size=2048 moon run validation/release.mbtx -- --suite core
 ```
 
 The Rust-owned GC failure is asserted by `undo_gc.py`; the ordinary Rust gate
@@ -95,7 +95,7 @@ bidirectional v1/v2 imports through the main three-replica bridge.
 and concurrent insertion around tombstones, using independent replicas and
 bidirectional v1/v2 imports.
 
-`python3 validation/public_api.py --check` regenerates the public declaration
+`moon run validation/public_api.mbtx -- --check` regenerates the public declaration
 inventory using the pinned Rust compiler's rustdoc JSON (with `RUSTC_BOOTSTRAP=1`
 limited to that documentation subprocess). It follows public modules and
 reexports and records inherent methods, trait members, public fields and enum

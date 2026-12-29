@@ -56,11 +56,11 @@ The generated `pkg.generated.mbti` is the authoritative MoonBit API.
 The compiler-derived [public API inventory](validation/public-api-inventory.json)
 now records 225 reachable declarations and 802 inherent methods, trait members,
 fields and variants, including public module paths and reexports. Regenerate it
-with `python3 validation/public_api.py`; `--check` detects inventory drift. It is
+with `moon run validation/public_api.mbtx`; `--check` detects inventory drift. It is
 a declaration inventory, not a coverage percentage. The reviewed
 [`api-contract.json`](validation/api-contract.json) assigns all 225 declarations
 and 802 members to 23 capability/adaptation groups with implementation descriptions
-and test evidence. `python3 validation/api_contract.py` rejects omissions or member
+and test evidence. `moon run validation/api_contract.mbtx` rejects omissions or member
 drift; it does not substitute for semantic tests.
 Rust also exposes
 `block`, `doc`, `types`, `updates`, `any`, `atomic`, `branch`, `encoding`, `error`,
@@ -141,7 +141,7 @@ are API/lifetime adaptations, not claims of identical Rust ownership behavior.
 | History and positions | Snapshots, annotated diffs, attribution, cursor identities and byte/UTF-16 offset conversion | Correct malformed Rust snapshot output and byte-mode cursor units |
 | Lifecycle and protocols | Subdocuments, transaction/deep events, awareness and custom synchronous/asynchronous sync handlers | Correct stale subdocument registry entries after destroy; transport/time/scheduling belong to the host |
 
-The release suites in `validation/release.py` execute the supported contract.
+The release suites in `validation/release.mbtx` execute the supported contract.
 Expected upstream failures are asserted by focused reproductions, never silently
 converted to ordinary passing comparisons. The unmodified strict `undo.py` and
 Rust-owned GC `undo_mixed.py` diagnostics remain available; independently

@@ -1,0 +1,586 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+const REFERENCE : String = "ac339600c712642e556895426113c3f9c117de39"
+
+///|
+// Independent local undo can allocate different identities in unchanged Rust.
+// The retained diagnostic undo.py and Rust-owned GC crash are not passing gates.
+// The undo group instead asserts the minimized upstream crash and tests GC-off
+// mixed authors, GC-on port authors, and persistence. Yjs tests both author types.
+fn suites() -> Array[(String, Array[Array[String]])] {
+  [
+    ("core", [["compare"]]),
+    (
+      "values",
+      [
+        ["value_decode"],
+        ["value_encode"],
+        ["any_stream"],
+        ["streams"],
+        ["typed_v2"],
+      ],
+    ),
+    (
+      "contracts",
+      [
+        ["contracts"],
+        ["handles"],
+        ["attribution"],
+        ["block_ranges"],
+        ["type_refs"],
+        ["update_codecs"],
+        ["codec_updates"],
+        ["protocol_codec"],
+      ],
+    ),
+    (
+      "wire",
+      [
+        ["updates"],
+        ["update_info"],
+        ["sparse_wire"],
+        ["pending"],
+        ["pending_scheduling"],
+        ["v2_clock_boundaries"],
+        ["large_ranges"],
+        ["legacy"],
+      ],
+    ),
+    (
+      "history",
+      [["history"], ["offsets"], ["cursor_offsets"], ["diffs"], ["queries"]],
+    ),
+    (
+      "lifecycle",
+      [
+        ["transactions"],
+        ["events"],
+        ["presence"],
+        ["subdocs"],
+        ["embeds"],
+        ["prelims"],
+      ],
+    ),
+    ("weak", [["weak"], ["weak_network"]]),
+    (
+      "undo",
+      [
+        ["undo_gc"],
+        ["undo_mixed", "--gc", "off"],
+        [
+          "undo_mixed", "--gc", "on", "--owner", "moon", "--report", "validation/undo-gc-port-results.json",
+        ],
+        ["undo_persistence"],
+      ],
+    ),
+    ("undo-yjs", [["undo_mixed", "--reference", "yjs"]]),
+    (
+      "undo-yjs-native",
+      [["undo_mixed", "--reference", "yjs", "--target", "native"]],
+    ),
+    ("undo-high-clocks", [["undo_high_clocks"]]),
+    ("undo-observer", [["undo_observer_network"]]),
+    ("undo-observer-native", [["undo_observer_network", "--target", "native"]]),
+  ]
+}
+
+///|
+struct CommandReport {
+  command : Array[String]
+  exit_code : Int32
+  seconds_millis : Int64
+}
+
+///|
+async fn find_root() -> String {
+  let mut dir = @fs.realpath(".")
+  while true {
+    if @fs.exists("\{dir}/moon.mod") && @fs.exists("\{dir}/validation") {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) => {
+        if idx == 0 {
+          fail("could not locate repository root containing moon.mod")
+        }
+        dir = dir[:idx].to_owned()
+      }
+      None => fail("could not locate repository root containing moon.mod")
+    }
+  }
+  fail("could not locate repository root containing moon.mod")
+}
+
+///|
+fn bytes_to_hex(bytes : Bytes) -> String {
+  let hex = b"0123456789abcdef"
+  let buf = StringBuilder()
+  for b in bytes {
+    let v = b.to_int()
+    buf.write_char(hex[(v >> 4) & 0x0f].to_int().unsafe_to_char())
+    buf.write_char(hex[v & 0x0f].to_int().unsafe_to_char())
+  }
+  buf.to_string()
+}
+
+///|
+async fn source_hash(root : String) -> String {
+  let entries = @fs.readdir(
+    root,
+    include_hidden=false,
+    include_special=false,
+    sort=true,
+  )
+  let files : Array[String] = []
+  for name in entries {
+    if name.has_suffix(".mbt") && !name.has_suffix("_test.mbt") {
+      files.push(name)
+    }
+  }
+  files.sort_by(fn(a, b) { a.lexical_compare(b) })
+  files.push("moon.mod")
+  files.push("moon.pkg")
+  let hasher = @sha256.Sha256::Sha256()
+  for name in files {
+    hasher.update(@utf8.encode(name))
+    hasher.update_byte(b'\x00')
+    let content = @fs.read_binary("\{root}/\{name}")
+    hasher.update(content)
+    hasher.update_byte(b'\x00')
+  }
+  bytes_to_hex(hasher.finish())
+}
+
+///|
+fn json_quote(s : String) -> String {
+  let buf = StringBuilder()
+  buf.write_char('"')
+  for ch in s {
+    let code = ch.to_int()
+    match ch {
+      '"' => buf.write_string("\\\"")
+      '\\' => buf.write_string("\\\\")
+      '\b' => buf.write_string("\\b")
+      '\u{000c}' => buf.write_string("\\f")
+      '\n' => buf.write_string("\\n")
+      '\r' => buf.write_string("\\r")
+      '\t' => buf.write_string("\\t")
+      _ =>
+        if code < 0x20 || code > 0x7e {
+          if code <= 0xffff {
+            buf.write_string("\\u")
+            buf.write_string(hex4(code))
+          } else {
+            let adj = code - 0x10000
+            let hi = 0xd800 + (adj >> 10)
+            let lo = 0xdc00 + (adj & 0x3ff)
+            buf.write_string("\\u")
+            buf.write_string(hex4(hi))
+            buf.write_string("\\u")
+            buf.write_string(hex4(lo))
+          }
+        } else {
+          buf.write_char(ch)
+        }
+    }
+  }
+  buf.write_char('"')
+  buf.to_string()
+}
+
+///|
+fn hex4(v : Int32) -> String {
+  let digits = b"0123456789abcdef"
+  let buf = StringBuilder()
+  buf.write_char(digits[(v >> 12) & 0x0f].to_int().unsafe_to_char())
+  buf.write_char(digits[(v >> 8) & 0x0f].to_int().unsafe_to_char())
+  buf.write_char(digits[(v >> 4) & 0x0f].to_int().unsafe_to_char())
+  buf.write_char(digits[v & 0x0f].to_int().unsafe_to_char())
+  buf.to_string()
+}
+
+///|
+fn format_seconds(millis : Int64) -> String {
+  let neg = millis < 0L
+  let abs_ms = if neg { -millis } else { millis }
+  let whole = abs_ms / 1000L
+  let frac = (abs_ms % 1000L).to_int()
+  let prefix = if neg { "-" } else { "" }
+  if frac == 0 {
+    "\{prefix}\{whole}.0"
+  } else {
+    let d1 = frac / 100
+    let d2 = frac / 10 % 10
+    let d3 = frac % 10
+    if d3 != 0 {
+      "\{prefix}\{whole}.\{d1}\{d2}\{d3}"
+    } else if d2 != 0 {
+      "\{prefix}\{whole}.\{d1}\{d2}"
+    } else {
+      "\{prefix}\{whole}.\{d1}"
+    }
+  }
+}
+
+///|
+fn format_report(
+  hash : String,
+  suite : String,
+  commands : Array[CommandReport],
+  status : String,
+) -> String {
+  let buf = StringBuilder()
+  buf.write_string("{\n")
+  buf.write_string("  \"contract\": ")
+  buf.write_string(
+    json_quote("complete CRDT features with documented adaptations"),
+  )
+  buf.write_string(",\n")
+  buf.write_string("  \"reference\": ")
+  buf.write_string(json_quote(REFERENCE))
+  buf.write_string(",\n")
+  buf.write_string("  \"source_sha256\": ")
+  buf.write_string(json_quote(hash))
+  buf.write_string(",\n")
+  buf.write_string("  \"suite\": ")
+  buf.write_string(json_quote(suite))
+  buf.write_string(",\n")
+  buf.write_string("  \"commands\": ")
+  if commands.is_empty() {
+    buf.write_string("[]")
+  } else {
+    buf.write_string("[\n")
+    for i, item in commands {
+      buf.write_string("    {\n")
+      buf.write_string("      \"command\": [\n")
+      for j, arg in item.command {
+        buf.write_string("        ")
+        buf.write_string(json_quote(arg))
+        if j + 1 < item.command.length() {
+          buf.write_string(",")
+        }
+        buf.write_string("\n")
+      }
+      buf.write_string("      ],\n")
+      buf.write_string("      \"exit_code\": \{item.exit_code},\n")
+      buf.write_string("      \"seconds\": ")
+      buf.write_string(format_seconds(item.seconds_millis))
+      buf.write_string("\n")
+      buf.write_string("    }")
+      if i + 1 < commands.length() {
+        buf.write_string(",")
+      }
+      buf.write_string("\n")
+    }
+    buf.write_string("  ]")
+  }
+  buf.write_string(",\n")
+  buf.write_string("  \"status\": ")
+  buf.write_string(json_quote(status))
+  buf.write_string("\n}\n")
+  buf.to_string()
+}
+
+///|
+fn entry_script_args(entry : Array[String]) -> Array[String] {
+  let out : Array[String] = ["validation/\{entry[0]}.py"]
+  for i in 1..<entry.length() {
+    out.push(entry[i])
+  }
+  out
+}
+
+///|
+fn entry_recorded_command(entry : Array[String]) -> Array[String] {
+  let out : Array[String] = ["python3", "validation/\{entry[0]}.py"]
+  for i in 1..<entry.length() {
+    out.push(entry[i])
+  }
+  out
+}
+
+///|
+fn print_usage() -> String {
+  let names : Array[String] = []
+  for pair in suites() {
+    names.push(pair.0)
+  }
+  let suite_list = names.join(", ")
+  "Usage: moon run validation/release.mbtx -- (--suite <SUITE> | --verify)\n\nRun reproducible release gates; expected upstream defects remain asserted by each oracle.\n\nOptions:\n  --suite <SUITE>  Suite to run: \{suite_list}\n  --verify         Verify all saved gates against the current library\n  -h, --help       Show this help message\n"
+}
+
+///|
+fn expect_object(value : Json, context : String) -> Map[String, Json] raise {
+  guard value is Object(map) else {
+    fail("expected JSON object for \{context}")
+  }
+  map
+}
+
+///|
+fn expect_array(value : Json, context : String) -> Array[Json] raise {
+  guard value is Array(items) else {
+    fail("expected JSON array for \{context}")
+  }
+  items
+}
+
+///|
+fn expect_string(value : Json, context : String) -> String raise {
+  guard value is String(s) else { fail("expected JSON string for \{context}") }
+  s
+}
+
+///|
+fn expect_int(value : Json, context : String) -> Int32 raise {
+  guard value is Number(n, ..) else {
+    fail("expected JSON number for \{context}")
+  }
+  n.to_int()
+}
+
+///|
+fn get_field(
+  obj : Map[String, Json],
+  key : String,
+  context : String,
+) -> Json raise {
+  guard obj.get(key) is Some(v) else {
+    fail("missing field '\{key}' in \{context}")
+  }
+  v
+}
+
+///|
+async fn verify_all(root : String) -> Unit {
+  let all_suites = suites()
+  let current_hash = source_hash(root)
+  let mut count = 0
+  for pair in all_suites {
+    let suite = pair.0
+    let entries = pair.1
+    let report_path = "\{root}/validation/release-\{suite}-results.json"
+    let text = @fs.read_text(report_path)
+    let saved = expect_object(@json.parse(text), report_path)
+    let status = expect_string(
+      get_field(saved, "status", report_path),
+      "status",
+    )
+    if status != "passed" {
+      fail("suite '\{suite}' status is '\{status}', expected 'passed'")
+    }
+    let saved_hash = expect_string(
+      get_field(saved, "source_sha256", report_path),
+      "source_sha256",
+    )
+    if saved_hash != current_hash {
+      fail(
+        "suite '\{suite}': stale library revision (saved \{saved_hash}, current \{current_hash})",
+      )
+    }
+    let commands = expect_array(
+      get_field(saved, "commands", report_path),
+      "commands",
+    )
+    if commands.length() != entries.length() {
+      fail(
+        "suite '\{suite}': incomplete run (\{commands.length()} != \{entries.length()})",
+      )
+    }
+    for i in 0..<entries.length() {
+      let item = expect_object(commands[i], "commands[\{i}]")
+      let actual_cmd_json = expect_array(
+        get_field(item, "command", "commands[\{i}]"),
+        "command",
+      )
+      let actual_cmd : Array[String] = []
+      for arg_json in actual_cmd_json {
+        actual_cmd.push(expect_string(arg_json, "command arg"))
+      }
+      let expected_cmd = entry_recorded_command(entries[i])
+      if actual_cmd != expected_cmd {
+        fail("suite '\{suite}' command[\{i}] mismatch")
+      }
+      let exit_code = expect_int(
+        get_field(item, "exit_code", "commands[\{i}]"),
+        "exit_code",
+      )
+      if exit_code != 0 {
+        fail("suite '\{suite}' command[\{i}] exited with \{exit_code}")
+      }
+      count += 1
+    }
+  }
+  println(
+    "All \{all_suites.length()} release suites (\{count} oracle commands) passed for \{current_hash}",
+  )
+}
+
+///|
+fn tail_chars(text : String, max_chars : Int32) -> String {
+  let chars = text.to_array()
+  if chars.length() <= max_chars {
+    text
+  } else {
+    let buf = StringBuilder()
+    for i in (chars.length() - max_chars)..<chars.length() {
+      buf.write_char(chars[i])
+    }
+    buf.to_string()
+  }
+}
+
+///|
+async fn run_suite(
+  root : String,
+  suite : String,
+  entries : Array[Array[String]],
+) -> Unit {
+  let log_dir = "\{root}/_build/release-logs"
+  @fs.mkdir(log_dir, recursive=true, allow_existing=true)
+  let report_path = "\{root}/validation/release-\{suite}-results.json"
+  let initial_hash = source_hash(root)
+  let commands : Array[CommandReport] = []
+  for i, entry in entries {
+    let script_args = entry_script_args(entry)
+    let log_path = "\{log_dir}/\{suite}-\{i}.log"
+    let script_display = script_args.join(" ")
+    println("Running \{script_display}")
+    let start_ms = @async.now()
+    let proc = @process.run(
+      "python3",
+      script_args,
+      cwd=root,
+      stdout=@process.ToFile(log_path),
+      stderr=@process.DuplicateStdout,
+      accepted_exit_code=fn(_) { true },
+    )
+    let elapsed_ms = @async.now() - start_ms
+    commands.push({
+      command: entry_recorded_command(entry),
+      exit_code: proc.exit_code,
+      seconds_millis: elapsed_ms,
+    })
+    if proc.exit_code != 0 {
+      @fs.write_text(
+        report_path,
+        format_report(initial_hash, suite, commands, "failed"),
+      )
+      let log_text = @fs.read_text(log_path)
+      @stdio.stderr.text.write(tail_chars(log_text, 6000))
+      @stdio.stderr.text.write("\n")
+      @env.exit(proc.exit_code)
+    }
+    @fs.write_text(
+      report_path,
+      format_report(initial_hash, suite, commands, "running"),
+    )
+  }
+  if initial_hash != source_hash(root) {
+    @fs.write_text(
+      report_path,
+      format_report(
+        initial_hash, suite, commands, "invalidated by a library change during execution",
+      ),
+    )
+    @stdio.stderr.text.write(
+      "Library changed while running; rerun this suite against a stable revision\n",
+    )
+    @env.exit(1)
+  }
+  @fs.write_text(
+    report_path,
+    format_report(initial_hash, suite, commands, "passed"),
+  )
+  println("\{suite}: \{commands.length()} checks passed")
+}
+
+///|
+async fn run() -> Unit {
+  let args = @env.args()
+  let mut suite_opt : String? = None
+  let mut verify = false
+  let mut i = 1
+  while i < args.length() {
+    let arg = args[i]
+    if arg == "-h" || arg == "--help" {
+      println(print_usage())
+      return
+    } else if arg == "--verify" {
+      verify = true
+      i += 1
+    } else if arg == "--suite" {
+      if i + 1 >= args.length() {
+        @stdio.stderr.text.write("error: --suite requires a value\n")
+        @stdio.stderr.text.write(print_usage())
+        @env.exit(2)
+      }
+      suite_opt = Some(args[i + 1])
+      i += 2
+    } else if arg.has_prefix("--suite=") {
+      suite_opt = Some(arg[8:].to_owned())
+      i += 1
+    } else {
+      @stdio.stderr.text.write("error: unrecognized argument: \{arg}\n")
+      @stdio.stderr.text.write(print_usage())
+      @env.exit(2)
+    }
+  }
+  if verify && suite_opt is Some(_) {
+    @stdio.stderr.text.write(
+      "error: --suite and --verify are mutually exclusive\n",
+    )
+    @stdio.stderr.text.write(print_usage())
+    @env.exit(2)
+  }
+  if !verify && suite_opt is None {
+    @stdio.stderr.text.write("error: one of --suite or --verify is required\n")
+    @stdio.stderr.text.write(print_usage())
+    @env.exit(2)
+  }
+  let root = find_root()
+  if verify {
+    verify_all(root)
+    return
+  }
+  guard suite_opt is Some(suite_name) else { return }
+  let mut found : Array[Array[String]]? = None
+  for pair in suites() {
+    if pair.0 == suite_name {
+      found = Some(pair.1)
+      break
+    }
+  }
+  match found {
+    Some(entries) => run_suite(root, suite_name, entries)
+    None => {
+      @stdio.stderr.text.write("error: unknown suite '\{suite_name}'\n")
+      @stdio.stderr.text.write(print_usage())
+      @env.exit(2)
+    }
+  }
+}
+
+///|
+fn main {
+  run() catch {
+    err => {
+      @stdio.stderr.text.write("Error: \{err}\n") catch {
+        _ => ()
+      }
+      @env.exit(1)
+    }
+  }
+}
