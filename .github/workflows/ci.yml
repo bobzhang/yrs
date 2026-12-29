@@ -36,7 +36,7 @@ jobs:
           bash "$RUNNER_TEMP/install-moon.sh" "${{ matrix.moonbit }}"
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
-      - run: python3 validation/api_contract.py
+      - run: moon run validation/api_contract.mbtx
       - run: moon fmt --check
       - run: moon check --target all --deny-warn
       - run: moon build --target all --release
@@ -79,7 +79,7 @@ jobs:
       - name: Run interoperability checks
         env:
           SUITE: ${{ matrix.suite }}
-        run: python3 validation/release.py --suite "$SUITE"
+        run: moon run validation/release.mbtx -- --suite "$SUITE"
       - name: Preserve reports and any failing fixtures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

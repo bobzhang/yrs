@@ -1,0 +1,653 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+const REFERENCE : String = "ac339600c712642e556895426113c3f9c117de39"
+
+///|
+struct MemberRow {
+  name : String?
+  kind : String
+  context : String
+  source : String?
+}
+
+///|
+struct DeclRow {
+  path : String
+  aliases : Array[String]
+  kind : String
+  source : String?
+  members : Array[MemberRow]
+}
+
+///|
+async fn find_root() -> String {
+  let mut dir = @fs.realpath(".")
+  while true {
+    if @fs.exists("\{dir}/moon.mod") && @fs.exists("\{dir}/validation") {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) => {
+        if idx == 0 {
+          fail("could not locate repository root containing moon.mod")
+        }
+        dir = dir[:idx].to_owned()
+      }
+      None => fail("could not locate repository root containing moon.mod")
+    }
+  }
+  fail("could not locate repository root containing moon.mod")
+}
+
+///|
+fn expect_object(value : Json, context : String) -> Map[String, Json] raise {
+  guard value is Object(map) else {
+    fail("expected JSON object for \{context}")
+  }
+  map
+}
+
+///|
+fn expect_array(value : Json, context : String) -> Array[Json] raise {
+  guard value is Array(items) else {
+    fail("expected JSON array for \{context}")
+  }
+  items
+}
+
+///|
+fn expect_string(value : Json, context : String) -> String raise {
+  guard value is String(s) else { fail("expected JSON string for \{context}") }
+  s
+}
+
+///|
+fn expect_bool(value : Json, context : String) -> Bool raise {
+  match value {
+    True => true
+    False => false
+    _ => fail("expected JSON bool for \{context}")
+  }
+}
+
+///|
+fn get_field(
+  obj : Map[String, Json],
+  key : String,
+  context : String,
+) -> Json raise {
+  guard obj.get(key) is Some(v) else {
+    fail("missing field '\{key}' in \{context}")
+  }
+  v
+}
+
+///|
+fn id_to_string(value : Json) -> String raise {
+  match value {
+    String(s) => s
+    Number(n, repr~) =>
+      match repr {
+        Some(r) => r
+        None => n.to_int64().to_string()
+      }
+    _ => fail("expected item id string or number")
+  }
+}
+
+///|
+fn first_entry(
+  obj : Map[String, Json],
+  context : String,
+) -> (String, Json) raise {
+  for k, v in obj {
+    return (k, v)
+  }
+  fail("expected non-empty JSON object for \{context}")
+}
+
+///|
+fn count_double_colon(path : String) -> Int32 {
+  let mut count = 0
+  let mut rest : StringView = path
+  while true {
+    match rest.find("::") {
+      Some(idx) => {
+        count += 1
+        rest = rest[idx + 2:]
+      }
+      None => break
+    }
+  }
+  count
+}
+
+///|
+fn extract_source(span_json : Json) -> String? raise {
+  match span_json {
+    Null => None
+    Object(span) => {
+      let filename = expect_string(
+        get_field(span, "filename", "span"),
+        "filename",
+      )
+      let begin = expect_array(get_field(span, "begin", "span"), "begin")
+      let line = id_to_string(begin[0])
+      Some("\{filename}:\{line}")
+    }
+    _ => fail("unexpected span JSON")
+  }
+}
+
+///|
+fn extract_opt_string(value : Json, context : String) -> String? raise {
+  match value {
+    Null => None
+    String(s) => Some(s)
+    _ => fail("expected string or null for \{context}")
+  }
+}
+
+///|
+fn is_public(item : Map[String, Json], context : String) -> Bool raise {
+  get_field(item, "visibility", context) is String("public")
+}
+
+///|
+fn build_inventory(document_json : Json) -> Array[DeclRow] raise {
+  let document = expect_object(document_json, "rustdoc document")
+  let index = expect_object(get_field(document, "index", "rustdoc"), "index")
+  let exports : Map[String, Map[String, Unit]] = Map([])
+  fn walk(
+    item_id : String,
+    path : Array[String],
+    ancestors : Array[String],
+  ) -> Unit raise {
+    guard index.get(item_id) is Some(item_json) else { return }
+    let item = expect_object(item_json, "item \{item_id}")
+    let crate_id = match get_field(item, "crate_id", "item \{item_id}") {
+      Number(n, ..) => n.to_int()
+      _ => -1
+    }
+    if crate_id != 0 || ancestors.contains(item_id) {
+      return
+    }
+    let inner = expect_object(
+      get_field(item, "inner", "item \{item_id}"),
+      "inner",
+    )
+    let (kind, detail_json) = first_entry(inner, "item \{item_id}.inner")
+    let next_ancestors = ancestors.copy()
+    next_ancestors.push(item_id)
+    if kind == "use" {
+      let detail = expect_object(detail_json, "use detail")
+      let target_id_json = get_field(detail, "id", "use detail")
+      if target_id_json is Null {
+        return
+      }
+      let target_id = id_to_string(target_id_json)
+      let is_glob = expect_bool(
+        get_field(detail, "is_glob", "use detail"),
+        "is_glob",
+      )
+      if is_glob {
+        walk(target_id, path, next_ancestors)
+      } else {
+        let next_path = path.copy()
+        next_path.push(
+          expect_string(get_field(detail, "name", "use detail"), "name"),
+        )
+        walk(target_id, next_path, next_ancestors)
+      }
+      return
+    }
+    if kind == "module" {
+      let detail = expect_object(detail_json, "module detail")
+      let items = expect_array(
+        get_field(detail, "items", "module detail"),
+        "items",
+      )
+      for child_id_json in items {
+        let child_id = id_to_string(child_id_json)
+        let child = expect_object(
+          get_field(index, child_id, "index"),
+          "child \{child_id}",
+        )
+        if is_public(child, "child") {
+          let child_inner = expect_object(
+            get_field(child, "inner", "child"),
+            "child.inner",
+          )
+          let child_path = if child_inner.contains("use") {
+            path
+          } else {
+            let p = path.copy()
+            p.push(
+              expect_string(get_field(child, "name", "child"), "child.name"),
+            )
+            p
+          }
+          walk(child_id, child_path, next_ancestors)
+        }
+      }
+    } else {
+      let full_path = path.join("::")
+      match exports.get(item_id) {
+        Some(set) => set[full_path] = ()
+        None => {
+          let set : Map[String, Unit] = Map([])
+          set[full_path] = ()
+          exports[item_id] = set
+        }
+      }
+    }
+  }
+
+  let root_id = id_to_string(get_field(document, "root", "rustdoc"))
+  walk(root_id, ["yrs"], [])
+  let rows : Array[DeclRow] = []
+  for item_id, path_set in exports {
+    let item = expect_object(
+      get_field(index, item_id, "index"),
+      "item \{item_id}",
+    )
+    let inner = expect_object(get_field(item, "inner", "item"), "inner")
+    let (kind, detail_json) = first_entry(inner, "item.inner")
+    let paths : Array[String] = []
+    for p, _ in path_set {
+      paths.push(p)
+    }
+    // Prefer the shortest public alias; retain every module-qualified alias.
+    let by_depth = paths.copy()
+    by_depth.sort_by(fn(a, b) {
+      let ca = count_double_colon(a)
+      let cb = count_double_colon(b)
+      if ca != cb {
+        ca.compare(cb)
+      } else {
+        a.lexical_compare(b)
+      }
+    })
+    let sorted_aliases = paths.copy()
+    sorted_aliases.sort_by(fn(a, b) { a.lexical_compare(b) })
+    let members : Array[MemberRow] = []
+    fn add_member(member_id : String, context : String) -> Unit raise {
+      let entry = expect_object(
+        get_field(index, member_id, "index"),
+        "member \{member_id}",
+      )
+      let member_inner = expect_object(
+        get_field(entry, "inner", "member"),
+        "member.inner",
+      )
+      let (member_kind, _) = first_entry(member_inner, "member.inner")
+      let name = extract_opt_string(
+        get_field(entry, "name", "member"),
+        "member.name",
+      )
+      let source = extract_source(get_field(entry, "span", "member"))
+      members.push({ name, kind: member_kind, context, source, })
+    }
+
+    if kind == "trait" {
+      let detail = expect_object(detail_json, "trait detail")
+      for m in expect_array(get_field(detail, "items", "trait"), "items") {
+        add_member(id_to_string(m), "trait")
+      }
+    }
+    if kind == "enum" {
+      let detail = expect_object(detail_json, "enum detail")
+      for m in expect_array(get_field(detail, "variants", "enum"), "variants") {
+        add_member(id_to_string(m), "variant")
+      }
+    }
+    if kind == "struct" && detail_json is Object(detail) {
+      if detail.get("kind") is Some(Object(struct_kind)) {
+        let fields : Array[Json] = match struct_kind.get("plain") {
+          Some(plain_json) => {
+            let plain = expect_object(plain_json, "struct plain")
+            expect_array(get_field(plain, "fields", "struct plain"), "fields")
+          }
+          None =>
+            match struct_kind.get("tuple") {
+              Some(tuple_json) => expect_array(tuple_json, "struct tuple")
+              None => []
+            }
+        }
+        for m in fields {
+          if !(m is Null) {
+            let mid = id_to_string(m)
+            let field_item = expect_object(
+              get_field(index, mid, "index"),
+              "field \{mid}",
+            )
+            if is_public(field_item, "field") {
+              add_member(mid, "field")
+            }
+          }
+        }
+      }
+    }
+    if detail_json is Object(detail) {
+      match detail.get("impls") {
+        Some(impls_json) =>
+          for impl_id_json in expect_array(impls_json, "impls") {
+            let impl_id = id_to_string(impl_id_json)
+            let impl_item = expect_object(
+              get_field(index, impl_id, "index"),
+              "impl \{impl_id}",
+            )
+            let impl_inner = expect_object(
+              get_field(impl_item, "inner", "impl"),
+              "impl.inner",
+            )
+            let implementation = expect_object(
+              get_field(impl_inner, "impl", "impl.inner"),
+              "impl.inner.impl",
+            )
+            if get_field(implementation, "trait", "impl") is Null {
+              for
+                m in expect_array(
+                  get_field(implementation, "items", "impl"),
+                  "impl.items",
+                ) {
+                let mid = id_to_string(m)
+                let m_item = expect_object(
+                  get_field(index, mid, "index"),
+                  "inherent \{mid}",
+                )
+                if is_public(m_item, "inherent") {
+                  add_member(mid, "inherent")
+                }
+              }
+            }
+          }
+        None => ()
+      }
+    }
+    members.sort_by(fn(a, b) {
+      let c = a.context.lexical_compare(b.context)
+      if c != 0 {
+        c
+      } else {
+        a.name.unwrap_or("").lexical_compare(b.name.unwrap_or(""))
+      }
+    })
+    let source = extract_source(get_field(item, "span", "item"))
+    rows.push({
+      path: by_depth[0],
+      aliases: sorted_aliases,
+      kind,
+      source,
+      members,
+    })
+  }
+  rows.sort_by(fn(a, b) { a.path.lexical_compare(b.path) })
+  rows
+}
+
+///|
+fn hex4(v : Int32) -> String {
+  let digits = b"0123456789abcdef"
+  let buf = StringBuilder()
+  buf.write_char(digits[(v >> 12) & 0x0f].to_int().unsafe_to_char())
+  buf.write_char(digits[(v >> 8) & 0x0f].to_int().unsafe_to_char())
+  buf.write_char(digits[(v >> 4) & 0x0f].to_int().unsafe_to_char())
+  buf.write_char(digits[v & 0x0f].to_int().unsafe_to_char())
+  buf.to_string()
+}
+
+///|
+fn json_quote(s : String) -> String {
+  let buf = StringBuilder()
+  buf.write_char('"')
+  for ch in s {
+    let code = ch.to_int()
+    match ch {
+      '"' => buf.write_string("\\\"")
+      '\\' => buf.write_string("\\\\")
+      '\b' => buf.write_string("\\b")
+      '\u{000c}' => buf.write_string("\\f")
+      '\n' => buf.write_string("\\n")
+      '\r' => buf.write_string("\\r")
+      '\t' => buf.write_string("\\t")
+      _ =>
+        if code < 0x20 || code > 0x7e {
+          if code <= 0xffff {
+            buf.write_string("\\u")
+            buf.write_string(hex4(code))
+          } else {
+            let adj = code - 0x10000
+            let hi = 0xd800 + (adj >> 10)
+            let lo = 0xdc00 + (adj & 0x3ff)
+            buf.write_string("\\u")
+            buf.write_string(hex4(hi))
+            buf.write_string("\\u")
+            buf.write_string(hex4(lo))
+          }
+        } else {
+          buf.write_char(ch)
+        }
+    }
+  }
+  buf.write_char('"')
+  buf.to_string()
+}
+
+///|
+fn json_opt_string(v : String?) -> String {
+  match v {
+    Some(s) => json_quote(s)
+    None => "null"
+  }
+}
+
+///|
+fn format_inventory(rows : Array[DeclRow]) -> String {
+  let buf = StringBuilder()
+  buf.write_string("{\n")
+  buf.write_string("  \"upstream\": ")
+  buf.write_string(json_quote(REFERENCE))
+  buf.write_string(",\n")
+  buf.write_string("  \"rust_version\": \"1.97.1\",\n")
+  buf.write_string("  \"features\": [\n    \"weak\"\n  ],\n")
+  buf.write_string(
+    "  \"scope\": \"Public declarations, inherent methods, trait members, public fields and variants; not a semantic compatibility report.\",\n",
+  )
+  buf.write_string("  \"declarations\": ")
+  if rows.is_empty() {
+    buf.write_string("[]")
+  } else {
+    buf.write_string("[\n")
+    for i, row in rows {
+      buf.write_string("    {\n")
+      buf.write_string("      \"path\": ")
+      buf.write_string(json_quote(row.path))
+      buf.write_string(",\n")
+      buf.write_string("      \"aliases\": ")
+      if row.aliases.is_empty() {
+        buf.write_string("[]")
+      } else {
+        buf.write_string("[\n")
+        for j, alias_name in row.aliases {
+          buf.write_string("        ")
+          buf.write_string(json_quote(alias_name))
+          if j + 1 < row.aliases.length() {
+            buf.write_string(",")
+          }
+          buf.write_string("\n")
+        }
+        buf.write_string("      ]")
+      }
+      buf.write_string(",\n")
+      buf.write_string("      \"kind\": ")
+      buf.write_string(json_quote(row.kind))
+      buf.write_string(",\n")
+      buf.write_string("      \"source\": ")
+      buf.write_string(json_opt_string(row.source))
+      buf.write_string(",\n")
+      buf.write_string("      \"members\": ")
+      if row.members.is_empty() {
+        buf.write_string("[]")
+      } else {
+        buf.write_string("[\n")
+        for j, entry in row.members {
+          buf.write_string("        {\n")
+          buf.write_string("          \"name\": ")
+          buf.write_string(json_opt_string(entry.name))
+          buf.write_string(",\n")
+          buf.write_string("          \"kind\": ")
+          buf.write_string(json_quote(entry.kind))
+          buf.write_string(",\n")
+          buf.write_string("          \"context\": ")
+          buf.write_string(json_quote(entry.context))
+          buf.write_string(",\n")
+          buf.write_string("          \"source\": ")
+          buf.write_string(json_opt_string(entry.source))
+          buf.write_string("\n        }")
+          if j + 1 < row.members.length() {
+            buf.write_string(",")
+          }
+          buf.write_string("\n")
+        }
+        buf.write_string("      ]")
+      }
+      buf.write_string("\n    }")
+      if i + 1 < rows.length() {
+        buf.write_string(",")
+      }
+      buf.write_string("\n")
+    }
+    buf.write_string("  ]")
+  }
+  buf.write_string("\n}\n")
+  buf.to_string()
+}
+
+///|
+fn print_usage() -> String {
+  "Usage: moon run validation/public_api.mbtx -- [--check] [--cached]\n\nInventory the pinned public Rust API from rustdoc, not source-text regexes.\n\nOptions:\n  --check    Fail if the committed inventory differs\n  --cached   Read already-generated rustdoc JSON\n  -h, --help Show this help message\n"
+}
+
+///|
+async fn run() -> Unit {
+  let args = @env.args()
+  let mut check = false
+  let mut cached = false
+  for i in 1..<args.length() {
+    match args[i] {
+      "-h" | "--help" => {
+        println(print_usage())
+        return
+      }
+      "--check" => check = true
+      "--cached" => cached = true
+      other => {
+        @stdio.stderr.text.write("error: unrecognized argument: \{other}\n")
+        @stdio.stderr.text.write(print_usage())
+        @env.exit(2)
+      }
+    }
+  }
+  let root = find_root()
+  let reference_dir = "\{root}/.repos/y-crdt"
+  let output_path = "\{root}/validation/public-api-inventory.json"
+  let head_proc = @process.run(
+    "git",
+    ["-C", reference_dir, "rev-parse", "HEAD"],
+    cwd=root,
+    stdout=@process.Collect,
+    stderr=@process.Inherit,
+  )
+  if head_proc.exit_code != 0 {
+    fail(
+      "git rev-parse HEAD failed in \{reference_dir} (exit \{head_proc.exit_code})",
+    )
+  }
+  let head = head_proc.stdout_text().trim().to_owned()
+  if head != REFERENCE {
+    fail("Unexpected reference: \{head}")
+  }
+  let diff_proc = @process.run(
+    "git",
+    ["-C", reference_dir, "diff", "--name-only", "HEAD", "--", "yrs/src"],
+    cwd=root,
+    stdout=@process.Collect,
+    stderr=@process.Inherit,
+  )
+  if diff_proc.exit_code != 0 {
+    fail("git diff failed in \{reference_dir} (exit \{diff_proc.exit_code})")
+  }
+  if !diff_proc.stdout_text().trim().is_empty() {
+    fail("Reference source is modified")
+  }
+  if !cached {
+    // Stable rustdoc gates JSON output. Bootstrap is limited to this docs
+    // subprocess; reference production/test binaries keep their normal flags.
+    let rustdoc_proc = @process.run(
+      "cargo",
+      [
+        "+1.97.1",
+        "rustdoc",
+        "--locked",
+        "--manifest-path",
+        "\{reference_dir}/yrs/Cargo.toml",
+        "--features",
+        "weak",
+        "--lib",
+        "--",
+        "-Z",
+        "unstable-options",
+        "--output-format",
+        "json",
+      ],
+      cwd=root,
+      extra_env={ "RUSTC_BOOTSTRAP": "1" },
+      stdout=@process.Inherit,
+      stderr=@process.Inherit,
+    )
+    if rustdoc_proc.exit_code != 0 {
+      fail("cargo +1.97.1 rustdoc failed (exit \{rustdoc_proc.exit_code})")
+    }
+  }
+  let doc_text = @fs.read_text("\{reference_dir}/target/doc/yrs.json")
+  let rows = build_inventory(@json.parse(doc_text))
+  let encoded = format_inventory(rows)
+  if check {
+    let existing = @fs.read_text(output_path)
+    if existing != encoded {
+      fail("Public API inventory changed; regenerate and review it")
+    }
+  } else {
+    @fs.write_text(output_path, encoded)
+  }
+  let mut member_count = 0
+  for row in rows {
+    member_count += row.members.length()
+  }
+  let status = if check { "inventory verified" } else { "inventory generated" }
+  println(
+    "{\"declarations\": \{rows.length()}, \"members\": \{member_count}, \"status\": \"\{status}\"}",
+  )
+}
+
+///|
+fn main {
+  run() catch {
+    err => {
+      @stdio.stderr.text.write("Error: \{err}\n") catch {
+        _ => ()
+      }
+      @env.exit(1)
+    }
+  }
+}
