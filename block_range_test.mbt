@@ -17,6 +17,7 @@ test "block ranges use half-open clocks including empty and maximum endpoints" {
 }
 
 ///|
-test "panic block range slicing rejects unsigned underflow" {
+#panic
+test "block range slicing rejects unsigned underflow" {
   @yrs.BlockRange(1UL, 5U, 3U).slice(4U) |> ignore
 }

@@ -171,6 +171,7 @@ test "incremental ranges preserve membership across insertion orders and clock l
 }
 
 ///|
-test "panic incremental clock range overflow" {
+#panic
+test "incremental clock range overflow" {
   @yrs.IdSet().insert({ client: 0UL, clock: 0xffff_ffffU, }, 1U)
 }
