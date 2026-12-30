@@ -223,7 +223,12 @@ fn ContentBuffer::joined_string(
 ///|
 fn TextContent::joined(self : TextContent, other : TextContent) -> TextContent {
   let units = match self.storage {
-    Flat(text) => ContentBuffer(text.code_units())
+    Flat(text) =>
+      {
+        data: Array::makei(text.length(), i => text[i]),
+        count: text.length(),
+        frozen: Ref(false),
+      }
     Buffered(units) => units
   }
   let units = match other.storage {
